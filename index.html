@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel Principal · Cruzar la Línea</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: liquidación mensual de Cruzar la Línea, clara como una planilla bien hecha.
+   IDEA: la valla a rayas del logo; cada casa con su color.
+   PICTURE: el total a pagar del mes grande, barras por Hermano Mayor partidas por casa.
+   COLOUR and TYPE: blanco, azul del logo #0a62b0, verde agua #08c09c; Barlow Condensed + Barlow.
+   LAYOUT: barra de mes y filtros arriba; panel, carga de horas, valores, hermanos, casas. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111315);--card:light-dark(#f4f5f7,#1b1e22);--ink:light-dark(#15171a,#eef0f3);--mute:light-dark(#5b616b,#a3aab5);--line:light-dark(#dfe2e7,#2c3138);--pri:light-dark(#0a62b0,#1f6fc0);--redk:light-dark(#c0392b,#ff8a7a);--blue:light-dark(#0a62b0,#6fb0f0);--green:#08c09c;--ok:light-dark(#067d66,#3fe0bd)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,6vw,46px);color:var(--blue)}h2{font-size:28px}h3{font-size:21px}
+.wrap{max-width:none;margin:0 auto;padding:0 clamp(14px,2.2vw,40px)}
+.card{background:var(--card);border-radius:14px;padding:18px}
+.mute{color:var(--mute)}.small{font-size:14px}.nowrap{white-space:nowrap}.scroll{overflow-x:auto}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--pri);color:#fff;cursor:pointer}
+button:hover:not(:disabled){filter:brightness(1.08)}button:disabled{opacity:.5;cursor:default}
+button.alt{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select{font:16px Barlow,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.row>*{flex:1 1 150px}
+.grid{display:grid;gap:16px}
+table{border-collapse:collapse;width:100%}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:14px;color:var(--mute);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mute)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{background:var(--bg);position:relative;box-shadow:0 1px 0 var(--line)}
+.top .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-block:12px}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:6px;background:repeating-linear-gradient(120deg,var(--pri) 0 18px,var(--green) 18px 36px)}
+.brand{display:flex;align-items:center;gap:12px;font:700 24px "Barlow Condensed",sans-serif;color:var(--blue)}.brand img{width:60px;height:60px;border-radius:50%;box-shadow:0 2px 8px rgb(0 0 0/.12);flex:none}
+#status{font-size:14px;padding:8px max(4vw,14px);background:light-dark(#fff4d6,#3a2f10);margin-top:6px}
+</style>
+<header class="top"><div class="wrap">
+  <div class="brand"><img src="logo.png" alt="Logo de Cruzar la Línea" width="60" height="60"><span>Panel Principal</span></div>
+  <button class="alt" id="coSalir" hidden>Cerrar sesión</button>
+</div></header>
+<div id="status" role="status" hidden></div>
+
+<main>
+<section id="vSetup" hidden><div class="wrap" style="max-width:560px;padding-block:36px"><div class="card grid">
+  <img src="logo.png" alt="" width="120" height="120" style="justify-self:center;border-radius:50%">
+  <h1>Falta configurar Firebase</h1>
+  <p style="margin:0">Completá el archivo <b>firebase-config.js</b> del repositorio con los datos de tu proyecto de Firebase. Los pasos están en el README.</p>
+</div></div></section>
+
+<section id="vLogin" hidden><div class="wrap" style="max-width:480px;padding-block:36px">
+  <form id="loginF" class="card grid" novalidate>
+    <img src="logo.png" alt="" width="120" height="120" style="justify-self:center;border-radius:50%">
+    <h1>Acceso del coordinador</h1>
+    <div><label for="lgE">Email</label><input id="lgE" type="email" autocomplete="username" inputmode="email"></div>
+    <div><label for="lgP">Contraseña</label><input id="lgP" type="password" autocomplete="current-password"></div>
+    <button type="submit" id="lgB">Entrar</button>
+    <p id="lgM" class="small" style="color:var(--redk);margin:0" role="alert"></p>
+    <button type="button" class="alt" id="lgOlvide" style="justify-self:start">Olvidé mi contraseña</button>
+  </form>
+</div></section>
+
+<section id="vNoAuth" hidden><div class="wrap" style="max-width:520px;padding-block:36px"><div class="card grid">
+  <img src="logo.png" alt="" width="120" height="120" style="justify-self:center;border-radius:50%">
+  <h1>Cuenta no autorizada</h1>
+  <p style="margin:0">La cuenta <b id="naMail"></b> no figura como coordinador. Pedile a quien administra Firebase que la agregue en la colección <b>coordinadores</b>.</p>
+  <button type="button" class="alt" id="naSalir" style="justify-self:start">Salir</button>
+</div></div></section>
+
+<style>
+#vCo{padding:20px 0 56px}
+.sub{display:flex;gap:6px;flex-wrap:wrap}
+.sub button{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.sub button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:16px 0 20px}
+.bar>div{flex:1 1 170px}.bar .mes{display:flex;gap:6px;align-items:end;flex:2 1 280px}
+.bar .mes button{flex:none;padding:0 14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+@media(min-width:900px){.kpis{grid-template-columns:repeat(var(--n,5),minmax(0,1fr))}}
+.kpi{overflow:hidden}
+.kpi{background:var(--card);border-radius:14px;padding:14px clamp(10px,1.2vw,16px)}
+.kpi b{display:block;font:700 clamp(22px,2.1vw,36px)/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;margin:2px 0}
+.kpi.big{background:var(--pri);color:#fff}.kpi.big .mute{color:#d6e8fb}
+.dot{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:-1px}
+.bars{display:grid;gap:8px}
+.br{display:grid;grid-template-columns:minmax(110px,190px) 1fr auto;gap:10px;align-items:center}
+.br .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.br .tr{display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--line)}
+.br .tr i{display:block;height:100%;background:var(--c)}
+.br .v{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;min-width:110px;text-align:right}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ink);white-space:nowrap}
+.note{font-size:14px;padding:10px 14px;border-radius:10px;background:light-dark(#eaf3fc,#14263a)}
+td.grp{font-weight:700}
+.btnfile span{font:600 16px Barlow,sans-serif;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--line);font-weight:600;cursor:pointer;color:var(--ink)}
+.itabs{display:flex;gap:0;border-bottom:2px solid var(--line)}.itabs button{flex:none}
+@media(max-width:600px){.itabs button{flex:1 1 0;padding:4px 6px;white-space:normal;line-height:1.15;font-size:15px}}
+.itabs button{background:transparent;color:var(--mute);border-radius:10px 10px 0 0;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:0 20px}
+.itabs button[aria-selected=true]{color:var(--blue);border-bottom-color:var(--pri)}tr.cont td{border-top:0}
+@media(max-width:600px){.br{grid-template-columns:1fr auto}.br .tr{grid-column:1/-1;order:3}.br .v{min-width:0}}
+</style>
+<section id="vCo" hidden>
+  <div class="wrap">
+    <nav class="sub" aria-label="Secciones">
+      <button data-t="panel" aria-current="true">Panel</button>
+      <button data-t="horas">Horas del mes</button>
+      <button data-t="valores">Valores</button>
+      <button data-t="hm">Hermanos Mayores</button>
+      <button data-t="casas">Casas</button>
+      <button data-t="aj">Ajustes</button>
+    </nav>
+    <div class="bar">
+      <div class="mes"><button class="alt" id="mPrev" aria-label="Mes anterior">‹</button><div style="flex:1"><label for="fMes">Mes</label><input type="month" id="fMes"></div><button class="alt" id="mNext" aria-label="Mes siguiente">›</button></div>
+      <div id="fCasaW"><label for="fCasa">Casa</label><select id="fCasa"></select></div>
+      <div id="fHmW"><label for="fHm">Hermano Mayor</label><select id="fHm"></select></div>
+    </div>
+
+    <div id="tPanel" class="grid">
+      <h1 id="pTitulo"></h1>
+      <p id="pNota" class="note" style="margin:0" hidden></p>
+      <div id="kpis" class="kpis"></div>
+      <div class="itabs" role="tablist" aria-label="Vistas del panel">
+        <button type="button" role="tab" data-pt="hm" aria-selected="true" aria-controls="ptHm">Total por Hermano Mayor</button>
+        <button type="button" role="tab" data-pt="liq" aria-selected="false" aria-controls="ptLiq">Liquidación</button>
+        <button type="button" role="tab" data-pt="casa" aria-selected="false" aria-controls="ptCasa">Por casa</button>
+      </div>
+      <div class="card grid" id="ptHm" role="tabpanel">
+        <div class="row" style="justify-content:space-between;align-items:center"><h3 style="flex:1 1 220px">Total a pagar por Hermano Mayor</h3><div id="legend" class="legend" style="flex:0 1 auto"></div></div>
+        <div id="bars" class="bars"></div>
+      </div>
+      <div class="card" id="ptLiq" role="tabpanel" hidden>
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="flex:1 1 220px">Liquidación</h3><button id="genXlsx" style="flex:0 0 auto">Generar Excel</button></div>
+        <div class="scroll" id="tabla"></div>
+      </div>
+      <div class="card" id="ptCasa" role="tabpanel" hidden><h3 style="margin-bottom:8px">Por casa</h3><div class="scroll" id="tablaCasa"></div></div>
+    </div>
+
+    <div id="tHoras" class="grid" hidden>
+      <div class="itabs" role="tablist" aria-label="Horas del mes">
+        <button type="button" role="tab" id="itCarga" aria-selected="true" aria-controls="hF">Cargar horas</button>
+        <button type="button" role="tab" id="itLista" aria-selected="false" aria-controls="hListaW">Horas de diciembre</button>
+      </div>
+      <form id="hF" class="card grid" role="tabpanel" novalidate>
+        <h2 id="hFT">Cargar horas</h2>
+        <div class="row">
+          <div style="flex:2 1 220px"><label for="hHm">Hermano Mayor</label><select id="hHm"></select></div>
+          <div id="hNuevoW" style="flex:2 1 220px" hidden><label for="hNuevo">Nombre del nuevo Hermano Mayor</label><input id="hNuevo"></div>
+          <div style="flex:1 1 110px"><label for="hCant" id="hCantL">Horas</label><input id="hCant" type="number" min="0" step="0.5" inputmode="decimal"></div>
+          <div><label for="hTipo">Tipo de hora</label><select id="hTipo"></select></div>
+          <div><label for="hCasa">Casa</label><select id="hCasa"></select></div>
+        </div>
+        <div class="row"><button type="submit" id="hGo" style="flex:0 0 auto">Agregar</button><button type="button" class="alt" id="hCancel" style="flex:0 0 auto" hidden>Cancelar edición</button><p id="hPrev" class="small mute" style="margin:0;flex:1 1 220px;align-self:center"></p></div>
+      </form>
+      <div class="card grid" id="hListaW" role="tabpanel" hidden>
+        <div class="row" style="justify-content:space-between;align-items:center"><h2 style="flex:1 1 220px" id="hTit">Horas del mes</h2><button class="alt" id="copiarMes" style="flex:0 0 auto">Copiar del mes anterior</button></div>
+        <div class="row">
+          <div><label for="lCasa">Casa</label><select id="lCasa"></select></div>
+          <div><label for="lHm">Hermano Mayor</label><select id="lHm"></select></div>
+          <div><label for="lTipo">Tipo de hora</label><select id="lTipo"></select></div>
+          <button type="button" class="alt" id="lLimpiar" style="flex:0 0 auto">Quitar filtros</button>
+        </div>
+        <p id="lResumen" class="small mute" style="margin:0"></p>
+        <div class="scroll" id="hLista"></div>
+      </div>
+    </div>
+
+    <form id="tValores" class="card grid" hidden novalidate>
+      <h2 id="vTit">Valores del mes</h2>
+      <p id="vNota" class="note" style="margin:0" hidden></p>
+      <div class="row" id="vCampos"></div>
+      <button type="submit" style="justify-self:start">Guardar valores</button>
+    </form>
+
+    <div id="tHm" class="grid" hidden>
+      <form id="pF" class="card grid" novalidate>
+        <h2 id="pFT">Agregar Hermano Mayor</h2>
+        <div class="row">
+          <div style="flex:2 1 220px"><label for="pNom">Nombre y apellido</label><input id="pNom"></div>
+          <div><label for="pTel">Teléfono</label><input id="pTel" inputmode="tel"></div>
+          <button type="submit" style="flex:0 0 auto">Guardar</button><button type="button" class="alt" id="pCancel" style="flex:0 0 auto" hidden>Cancelar</button>
+        </div>
+      </form>
+      <div class="card"><h2 style="margin-bottom:8px">Hermanos Mayores</h2><div class="scroll" id="pLista"></div></div>
+    </div>
+
+    <div id="tCasas" class="grid" hidden>
+      <form id="cF" class="card grid" novalidate>
+        <h2 id="cFT">Agregar casa</h2>
+        <div class="row"><div style="flex:3 1 240px"><label for="cNom">Nombre de la casa</label><input id="cNom"></div><button type="submit" style="flex:0 0 auto">Guardar</button><button type="button" class="alt" id="cCancel" style="flex:0 0 auto" hidden>Cancelar</button></div>
+      </form>
+      <div class="card"><h2 style="margin-bottom:8px">Casas</h2><div class="scroll" id="cLista"></div></div>
+    </div>
+
+    <div id="tAj" class="grid" hidden><form id="ajF" class="card grid" novalidate>
+      <h2>Ajustes</h2>
+      <div class="row">
+        <div style="flex:2 1 240px"><label for="ajN">Nombre de la organización</label><input id="ajN"></div>
+        <div><label for="ajM">Símbolo de moneda</label><input id="ajM" maxlength="4"></div>
+      </div>
+      <button type="submit" style="justify-self:start">Guardar ajustes</button>
+    </form>
+    <form id="pwF" class="card grid" novalidate>
+      <h2>Cambiar mi contraseña</h2>
+      <div class="row">
+        <div><label for="pwA">Contraseña actual</label><input id="pwA" type="password" autocomplete="current-password"></div>
+        <div><label for="pwN">Nueva contraseña (8+)</label><input id="pwN" type="password" autocomplete="new-password"></div>
+        <div><label for="pwN2">Repetí la nueva</label><input id="pwN2" type="password" autocomplete="new-password"></div>
+      </div>
+      <button type="submit" style="justify-self:start">Cambiar contraseña</button>
+    </form>
+    <div class="card grid">
+      <h2>Copia de seguridad</h2>
+      <p class="small mute" style="margin:0">Descargá todos los datos en un archivo, o cargá una copia guardada. Al importar, los registros con el mismo identificador se reemplazan y el resto se conserva.</p>
+      <div class="row"><button type="button" id="bkExp" style="flex:0 0 auto">Descargar copia</button><label class="btnfile" style="flex:0 0 auto"><input type="file" id="bkImp" accept="application/json,.json" hidden><span>Importar copia…</span></label></div>
+    </div>
+    </div>
+
+  </div>
+</section>
+</main>
+
+<style>#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;max-width:92vw;display:none;z-index:9}</style>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="firebase-config.js"></script>
+<script src="firebase.bundle.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TIPOS=[{id:'dia',n:'Día',u:'h'},{id:'noche',n:'Noche',u:'h'},{id:'especial',n:'Especial',u:'h'},{id:'finde',n:'Turno Finde',u:'turno'}];
+const TN=Object.fromEntries(TIPOS.map(t=>[t.id,t]));
+const COLORES=['var(--pri)','var(--green)','light-dark(#e08a00,#ffb547)','light-dark(#7a4fc0,#b493f0)','light-dark(#c0392b,#ff8a7a)','light-dark(#5b616b,#a3aab5)'];
+const S={hm:[],casas:[],horas:[],valores:{},acc:null,aj:{nombreCasa:'Cruzar la Línea',moneda:'$'}};
+let db=null,fs=null,auth=null,estado='cargando',tab='panel',htab='carga',editH=null,editP=null,editC=null,subs=[];
+
+/* ---------- utilidades ---------- */
+const pad=n=>String(n).padStart(2,'0');
+const mesHoy=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const mesMover=(m,k)=>{const [y,mm]=m.split('-').map(Number);const d=new Date(y,mm-1+k,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const mesTxt=m=>{const [y,mm]=m.split('-').map(Number);const t=new Date(y,mm-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'});return t.charAt(0).toUpperCase()+t.slice(1)};
+const num=n=>Number(n)||0;
+const fmtN=n=>(Math.round(n*10)/10).toLocaleString('es-AR');
+const money=n=>(S.aj.moneda||'$')+' '+Math.round(n).toLocaleString('es-AR');
+const cantTxt=(q,t)=>fmtN(q)+' '+(TN[t]?.u==='turno'?(num(q)===1?'turno':'turnos'):'h');
+const slug=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'x';
+const hmName=id=>(S.hm.find(o=>o.id===id)||{}).nombre||'(Hermano Mayor eliminado)';
+const casaName=id=>(S.casas.find(o=>o.id===id)||{}).nombre||'(casa eliminada)';
+const casaColor=id=>{const i=S.casas.slice().sort(byName).findIndex(c=>c.id===id);return COLORES[(i<0?COLORES.length-1:i)%COLORES.length]};
+const byName=(a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es');
+const regId=(mes,hm,casa,tipo)=>mes+'_'+hm+'_'+casa+'_'+tipo;
+function valoresDe(mes){if(S.valores[mes])return {v:S.valores[mes],de:mes};const prev=Object.keys(S.valores).sort().filter(k=>k<mes).pop();return prev?{v:S.valores[prev],de:prev}:{v:{},de:null}}
+
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
+function status(t){$('#status').textContent=t||'';$('#status').hidden=!t}
+async function w(fn,ok){if(!db){toast('Todavía no hay conexión con la base de datos.');return false}try{await fn();if(ok)toast(ok);return true}catch(e){console.error(e);toast(e&&e.code==='permission-denied'?'No tenés permiso para guardar esto.':e&&e.code==='resource-exhausted'?'Se alcanzó el límite gratuito de Firebase por hoy.':'No se pudo guardar. Revisá la conexión y probá de nuevo.');return false}}
+function confirm2(btn,fn){if(btn.dataset.c){fn();return}btn.dataset.c='1';const t=btn.textContent;btn.textContent='¿Seguro?';setTimeout(()=>{if(btn.isConnected){delete btn.dataset.c;btn.textContent=t}},3000)}
+function opts(sel,lista,todos){const v=sel.value;sel.innerHTML=(todos?'<option value="">'+esc(todos)+'</option>':'')+lista.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.nombre)+'</option>').join('');if([...sel.options].some(o=>o.value===v))sel.value=v}
+
+/* ---------- vistas ---------- */
+function setTab(t){tab=t;for(const [k,id] of [['panel','#tPanel'],['horas','#tHoras'],['valores','#tValores'],['hm','#tHm'],['casas','#tCasas'],['aj','#tAj']])$(id).hidden=k!==t;
+  document.querySelectorAll('.sub button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===t));
+  $('#fCasaW').hidden=t!=='panel';$('#fHmW').hidden=t!=='panel';$('.bar .mes').hidden=!(t==='panel'||t==='horas'||t==='valores');render()}
+document.querySelectorAll('.sub button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.t)));
+const mes=()=>$('#fMes').value||mesHoy();
+function setPtab(t){for(const b of document.querySelectorAll('[data-pt]'))b.setAttribute('aria-selected',b.dataset.pt===t);$('#ptHm').hidden=t!=='hm';$('#ptLiq').hidden=t!=='liq';$('#ptCasa').hidden=t!=='casa'}
+for(const b of document.querySelectorAll('[data-pt]'))b.addEventListener('click',()=>setPtab(b.dataset.pt));
+function setHtab(t){htab=t;$('#itCarga').setAttribute('aria-selected',t==='carga');$('#itLista').setAttribute('aria-selected',t==='lista');$('#hF').hidden=t!=='carga';$('#hListaW').hidden=t!=='lista';render()}
+$('#itCarga').onclick=()=>setHtab('carga');$('#itLista').onclick=()=>setHtab('lista');
+$('#lTipo').innerHTML='<option value="">Todos</option>'+TIPOS.map(t=>'<option value="'+t.id+'">'+t.n+'</option>').join('');
+for(const id of ['#lCasa','#lHm','#lTipo'])$(id).addEventListener('change',render);
+$('#lLimpiar').onclick=()=>{$('#lCasa').value='';$('#lHm').value='';$('#lTipo').value='';render()};
+$('#fMes').value=mesHoy();
+$('#mPrev').onclick=()=>{$('#fMes').value=mesMover(mes(),-1);render()};
+$('#mNext').onclick=()=>{$('#fMes').value=mesMover(mes(),1);render()};
+for(const id of ['#fMes','#fCasa','#fHm'])$(id).addEventListener('change',render);
+
+function render(){
+  document.title='Panel Principal · '+(S.aj.nombreCasa||'Cruzar la Línea');
+  for(const [id,e] of [['#vSetup','setup'],['#vLogin','login'],['#vNoAuth','noauth'],['#vCo','ok']])$(id).hidden=estado!==e;
+  $('#coSalir').hidden=estado!=='ok'&&estado!=='noauth';
+  if(estado!=='ok')return;
+  const hm=S.hm.slice().sort(byName),casas=S.casas.slice().sort(byName);
+  opts($('#fCasa'),casas,'Todas las casas');opts($('#fHm'),hm,'Todos');opts($('#lCasa'),casas,'Todas');opts($('#lHm'),hm,'Todos');opts($('#hCasa'),casas);
+  const hv=$('#hHm').value;$('#hHm').innerHTML=hm.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.nombre)+'</option>').join('')+'<option value="__nuevo">+ Nuevo Hermano Mayor…</option>';if([...$('#hHm').options].some(o=>o.value===hv))$('#hHm').value=hv;
+  $('#hNuevoW').hidden=$('#hHm').value!=='__nuevo';
+  if(tab==='panel')renderPanel();if(tab==='horas')renderHoras();if(tab==='valores')renderValores();if(tab==='hm')renderHm();if(tab==='casas')renderCasas();
+  if(tab==='aj'&&!document.activeElement?.closest('#ajF')){$('#ajN').value=S.aj.nombreCasa||'';$('#ajM').value=S.aj.moneda||'$'}
+}
+
+/* ---------- cálculo ---------- */
+function filas(m,casa,hm){const {v}=valoresDe(m);return S.horas.filter(r=>r.mes===m&&(!casa||r.casa===casa)&&(!hm||r.hm===hm)).map(r=>({...r,val:num(v[r.tipo]),sub:Math.round(num(r.cant)*num(v[r.tipo]))}))}
+function agrupar(rs,key){const g=new Map();for(const r of rs){const k=r[key];if(!g.has(k))g.set(k,{id:k,cant:{},sub:{},casa:{},tot:0});const a=g.get(k);a.cant[r.tipo]=(a.cant[r.tipo]||0)+num(r.cant);a.sub[r.tipo]=(a.sub[r.tipo]||0)+r.sub;a.casa[r.casa]=(a.casa[r.casa]||0)+r.sub;a.tot+=r.sub}return [...g.values()]}
+
+function renderPanel(){
+  const m=mes(),casa=$('#fCasa').value,hm=$('#fHm').value,vd=valoresDe(m);
+  $('#pTitulo').textContent=mesTxt(m)+(casa?' · '+casaName(casa):'')+(hm?' · '+hmName(hm):'');
+  $('#pNota').hidden=vd.de===m;$('#pNota').textContent=vd.de?'Este mes no tiene valores propios: se usan los de '+mesTxt(vd.de)+'. Podés cargarlos en la pestaña Valores.':'Este mes no tiene valores cargados y no hay meses anteriores con valores: los importes dan $ 0. Cargalos en la pestaña Valores.';
+  const rs=filas(m,casa,hm),porHm=agrupar(rs,'hm').sort((a,b)=>b.tot-a.tot),porCasa=agrupar(rs,'casa');
+  const tot=rs.reduce((s,r)=>s+r.sub,0),q=t=>rs.filter(r=>r.tipo===t).reduce((s,r)=>s+num(r.cant),0),$t=t=>rs.filter(r=>r.tipo===t).reduce((s,r)=>s+r.sub,0);
+  const horas=q('dia')+q('noche')+q('especial');
+  $('#kpis').style.setProperty('--n',3+porCasa.length);
+  $('#kpis').innerHTML='<div class="kpi big"><span class="small mute">Total a pagar</span><b>'+esc(money(tot))+'</b><span class="small mute">'+porHm.length+' Hermanos Mayores</span></div>'
+    +'<div class="kpi"><span class="small mute">Horas</span><b>'+esc(fmtN(horas))+' h</b><span class="small mute">Día '+esc(fmtN(q('dia')))+' · Noche '+esc(fmtN(q('noche')))+' · Especial '+esc(fmtN(q('especial')))+'</span></div>'
+    +'<div class="kpi"><span class="small mute">Turnos finde</span><b>'+esc(fmtN(q('finde')))+'</b><span class="small mute">'+esc(money($t('finde')))+'</span></div>'
+    +porCasa.sort((a,b)=>b.tot-a.tot).map(c=>'<div class="kpi"><span class="small mute"><span class="dot" style="--c:'+casaColor(c.id)+'"></span>'+esc(casaName(c.id))+'</span><b>'+esc(money(c.tot))+'</b><span class="small mute">'+esc(fmtN((c.cant.dia||0)+(c.cant.noche||0)+(c.cant.especial||0)))+' h · '+esc(fmtN(c.cant.finde||0))+' turnos finde</span></div>').join('');
+  const casasUsadas=[...new Set(rs.map(r=>r.casa))].sort((a,b)=>casaName(a).localeCompare(casaName(b),'es'));
+  $('#legend').innerHTML=casasUsadas.map(c=>'<span><span class="dot" style="--c:'+casaColor(c)+'"></span>'+esc(casaName(c))+'</span>').join('');
+  const mx=Math.max(1,...porHm.map(a=>a.tot));
+  $('#bars').innerHTML=porHm.length?porHm.map(a=>'<div class="br"><span class="nm" title="'+esc(hmName(a.id))+'">'+esc(hmName(a.id))+'</span><span class="tr" style="width:'+(a.tot/mx*100)+'%">'+casasUsadas.filter(c=>a.casa[c]).map(c=>'<i style="--c:'+casaColor(c)+';width:'+(a.casa[c]/a.tot*100)+'%" title="'+esc(casaName(c)+': '+money(a.casa[c]))+'"></i>').join('')+'</span><span class="v">'+esc(money(a.tot))+'</span></div>').join(''):'<p class="mute" style="margin:0">No hay horas cargadas para este mes. Cargalas en "Horas del mes" o copiá las del mes anterior.</p>';
+  const th='<th class="n">Día</th><th class="n">Noche</th><th class="n">Especial</th><th class="n">Turnos finde</th>';
+  const celdas=a=>TIPOS.map(t=>'<td class="n">'+(a.cant[t.id]?esc(fmtN(a.cant[t.id]))+'<br><span class="small mute">'+esc(money(a.sub[t.id]))+'</span>':'<span class="mute">—</span>')+'</td>').join('');
+  const T={cant:{},sub:{},tot};for(const r of rs){T.cant[r.tipo]=(T.cant[r.tipo]||0)+num(r.cant);T.sub[r.tipo]=(T.sub[r.tipo]||0)+r.sub}
+  const pie='<tfoot><tr><td>Total</td>'+TIPOS.map(t=>'<td class="n">'+esc(fmtN(T.cant[t.id]||0))+'<br><span class="small">'+esc(money(T.sub[t.id]||0))+'</span></td>').join('')+'<td class="n">'+esc(money(tot))+'</td></tr></tfoot>';
+  $('#tabla').innerHTML=porHm.length?'<table class="stack"><thead><tr><th>Hermano Mayor</th>'+th+'<th class="n">Total a pagar</th></tr></thead><tbody>'+porHm.sort((a,b)=>hmName(a.id).localeCompare(hmName(b.id),'es')).map(a=>'<tr><td><b>'+esc(hmName(a.id))+'</b><br>'+Object.keys(a.casa).map(c=>'<span class="chip" style="--c:'+casaColor(c)+'">'+esc(casaName(c))+' '+esc(money(a.casa[c]))+'</span>').join(' ')+'</td>'+celdas(a)+'<td class="n"><b>'+esc(money(a.tot))+'</b></td></tr>').join('')+'</tbody>'+pie+'</table>':'<p class="mute" style="margin:0">Sin datos.</p>';
+  $('#tablaCasa').innerHTML=porCasa.length?'<table class="stack"><thead><tr><th>Casa</th>'+th+'<th class="n">Total</th></tr></thead><tbody>'+porCasa.sort((a,b)=>casaName(a.id).localeCompare(casaName(b.id),'es')).map(a=>'<tr><td><b><span class="dot" style="--c:'+casaColor(a.id)+'"></span>'+esc(casaName(a.id))+'</b></td>'+celdas(a)+'<td class="n"><b>'+esc(money(a.tot))+'</b></td></tr>').join('')+'</tbody>'+pie+'</table>':'<p class="mute" style="margin:0">Sin datos.</p>';
+}
+/* ---------- Excel ---------- */
+function bajar(nombre,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=nombre;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+function cargarExcelJS(){if(window.ExcelJS)return Promise.resolve();return new Promise((ok,mal)=>{const s=document.createElement('script');s.src='exceljs.min.js';s.onload=ok;s.onerror=()=>mal(new Error('lib'));document.head.append(s)})}
+async function construirExcel(){
+  await cargarExcelJS();
+  const m=mes(),casaF=$('#fCasa').value,hmF=$('#fHm').value,vd=valoresDe(m),v=vd.v,org=S.aj.nombreCasa||'Cruzar la Línea';
+  const rs=filas(m,casaF,hmF).sort((a,b)=>hmName(a.hm).localeCompare(hmName(b.hm),'es')||casaName(a.casa).localeCompare(casaName(b.casa),'es')||TIPOS.findIndex(t=>t.id===a.tipo)-TIPOS.findIndex(t=>t.id===b.tipo));
+  const AZUL='FF0A62B0',CLARO='FFEAF3FC',VERDE='FFE3F8F3',GRIS='FF5B616B',MON='"$" #,##0',BORDE={top:{style:'thin',color:{argb:'FFD5DAE1'}},bottom:{style:'thin',color:{argb:'FFD5DAE1'}},left:{style:'thin',color:{argb:'FFD5DAE1'}},right:{style:'thin',color:{argb:'FFD5DAE1'}}};
+  const fmtQ=q=>Number.isInteger(num(q))?'#,##0':'#,##0.0';
+  const filtro=[casaF?casaName(casaF):'Todas las casas',hmF?hmName(hmF):'Todos los Hermanos Mayores'].join(' · ');
+  const gen=new Date().toLocaleString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const wb=new ExcelJS.Workbook();wb.creator=org;wb.created=new Date();
+  const encabezado=(ws,titulo,cols)=>{
+    ws.mergeCells(1,1,1,cols);const t=ws.getCell(1,1);t.value=org+' · '+titulo;t.font={bold:true,size:16,color:{argb:'FFFFFFFF'}};t.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};t.alignment={vertical:'middle'};ws.getRow(1).height=30;
+    [['Período',mesTxt(m)],['Filtros',filtro],['Generado',gen]].forEach(([k,x],i)=>{const r=ws.getRow(2+i);r.getCell(1).value=k;r.getCell(1).font={bold:true,color:{argb:GRIS}};r.getCell(2).value=x});
+    if(vd.de!==m){const r=ws.getRow(5);r.getCell(1).value='Aviso';r.getCell(1).font={bold:true,color:{argb:'FFC0392B'}};r.getCell(2).value=vd.de?'Este mes no tiene valores propios: se usaron los de '+mesTxt(vd.de)+'.':'No hay valores cargados: los importes dan $ 0.'}
+  };
+  const cabecera=(ws,fila,textos)=>{const r=ws.getRow(fila);textos.forEach((x,i)=>{const c=r.getCell(i+1);c.value=x;c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};c.border=BORDE;c.alignment={vertical:'middle',horizontal:i===0?'left':'center',wrapText:true}});r.height=30};
+  const seccion=(ws,fila,txt)=>{const c=ws.getCell(fila,1);c.value=txt;c.font={bold:true,size:13,color:{argb:AZUL}}};
+  const L=n=>String.fromCharCode(64+n);
+
+  /* ===== Hoja 1: Reporte general ===== */
+  const ws=wb.addWorksheet('Reporte general',{views:[{showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});
+  ws.columns=[{width:26},{width:20},{width:16},{width:12},{width:10},{width:14},{width:16},{width:16},{width:16}];
+  encabezado(ws,'Liquidación de horas',7);
+  let f=7;
+  seccion(ws,f,'Valores del mes');f++;
+  cabecera(ws,f,['Tipo de hora','Unidad','Valor']);f++;
+  const filaValor={};
+  for(const t of TIPOS){const r=ws.getRow(f);r.getCell(1).value=t.n;r.getCell(2).value=t.u==='turno'?'por turno':'por hora';r.getCell(3).value=num(v[t.id]);r.getCell(3).numFmt=MON;[1,2,3].forEach(i=>r.getCell(i).border=BORDE);filaValor[t.id]=f;f++}
+  f++;
+  /* resumen por Hermano Mayor */
+  seccion(ws,f,'Resumen por Hermano Mayor');f++;
+  const hdrRes=['Hermano Mayor','Horas Día','Horas Noche','Horas Especial','Turnos finde','Total horas','Total a pagar'];
+  cabecera(ws,f,hdrRes);const fResIni=f+1;f++;
+  const porHm=agrupar(rs,'hm').sort((a,b)=>hmName(a.id).localeCompare(hmName(b.id),'es'));
+  for(const a of porHm){const r=ws.getRow(f);r.getCell(1).value=hmName(a.id);
+    ['dia','noche','especial','finde'].forEach((t,i)=>{const c=r.getCell(2+i);c.value=a.cant[t]||0;c.numFmt=fmtQ(a.cant[t]||0)});
+    r.getCell(6).value={formula:'B'+f+'+C'+f+'+D'+f,result:(a.cant.dia||0)+(a.cant.noche||0)+(a.cant.especial||0)};r.getCell(6).numFmt='#,##0.##';
+    r.getCell(7).value=a.tot;r.getCell(7).numFmt=MON;r.getCell(7).font={bold:true};
+    for(let i=1;i<=7;i++){r.getCell(i).border=BORDE;if((f-fResIni)%2)r.getCell(i).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF7F8FA'}}}f++}
+  const fResFin=f-1;
+  {const r=ws.getRow(f);r.getCell(1).value='TOTAL';for(let i=2;i<=7;i++){const c=r.getCell(i);const col=L(i);c.value={formula:'SUM('+col+fResIni+':'+col+fResFin+')',result:i===7?porHm.reduce((s,a)=>s+a.tot,0):null};c.numFmt=i===7?MON:'#,##0.##'}
+    for(let i=1;i<=7;i++){const c=r.getCell(i);c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};c.border=BORDE}}
+  f+=2;
+  /* detalle */
+  seccion(ws,f,'Detalle por Hermano Mayor');f++;
+  cabecera(ws,f,['Hermano Mayor','Casa','Tipo de hora','Cantidad','Unidad','Valor','Subtotal']);f++;
+  const filasSub=[];let prev=null,ini=f;
+  const cerrar=(nombre)=>{const r=ws.getRow(f);r.getCell(1).value='Subtotal '+nombre;r.getCell(7).value={formula:'SUM(G'+ini+':G'+(f-1)+')',result:rs.filter(x=>hmName(x.hm)===nombre).reduce((s,x)=>s+x.sub,0)};r.getCell(7).numFmt=MON;
+    for(let i=1;i<=7;i++){const c=r.getCell(i);c.font={bold:true};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:CLARO}};c.border=BORDE}filasSub.push(f);f++};
+  for(const x of rs){const n=hmName(x.hm);if(prev!==null&&n!==prev){cerrar(prev);ini=f}prev=n;
+    const r=ws.getRow(f);r.getCell(1).value=n;r.getCell(2).value=casaName(x.casa);r.getCell(3).value=TN[x.tipo]?.n||x.tipo;
+    r.getCell(4).value=num(x.cant);r.getCell(4).numFmt=fmtQ(x.cant);r.getCell(5).value=TN[x.tipo]?.u==='turno'?(num(x.cant)===1?'turno':'turnos'):(num(x.cant)===1?'hora':'horas');
+    r.getCell(6).value={formula:'C'+filaValor[x.tipo],result:x.val};r.getCell(6).numFmt=MON;
+    r.getCell(7).value={formula:'ROUND(D'+f+'*F'+f+',0)',result:x.sub};r.getCell(7).numFmt=MON;
+    for(let i=1;i<=7;i++)r.getCell(i).border=BORDE;f++}
+  if(prev!==null)cerrar(prev);
+  {const r=ws.getRow(f);r.getCell(1).value='TOTAL A PAGAR';r.getCell(7).value={formula:filasSub.length?filasSub.map(k=>'G'+k).join('+'):'0',result:rs.reduce((s,x)=>s+x.sub,0)};r.getCell(7).numFmt=MON;
+    for(let i=1;i<=7;i++){const c=r.getCell(i);c.font={bold:true,size:12,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};c.border=BORDE}r.height=22}
+  if(!rs.length)ws.getCell(f-1,1).value='Sin horas cargadas para este período.';
+
+  /* ===== Hoja 2: Resumen por casa ===== */
+  const wc=wb.addWorksheet('Resumen por casa',{views:[{showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});
+  wc.columns=[{width:26},{width:12},{width:15},{width:12},{width:15},{width:12},{width:15},{width:12},{width:15},{width:17}];
+  encabezado(wc,'Resumen por casa',10);
+  f=7;seccion(wc,f,'Totales por casa');f++;
+  cabecera(wc,f,['Casa','Horas Día','$ Día','Horas Noche','$ Noche','Horas Especial','$ Especial','Turnos finde','$ Turnos finde','Total a pagar']);f++;
+  const porCasa=agrupar(rs,'casa').sort((a,b)=>casaName(a.id).localeCompare(casaName(b.id),'es'));const cIni=f;
+  for(const a of porCasa){const r=wc.getRow(f);r.getCell(1).value=casaName(a.id);r.getCell(1).font={bold:true};
+    TIPOS.forEach((t,i)=>{const q=r.getCell(2+i*2),s=r.getCell(3+i*2);q.value=a.cant[t.id]||0;q.numFmt=fmtQ(a.cant[t.id]||0);s.value=a.sub[t.id]||0;s.numFmt=MON});
+    r.getCell(10).value={formula:'C'+f+'+E'+f+'+G'+f+'+I'+f,result:a.tot};r.getCell(10).numFmt=MON;r.getCell(10).font={bold:true};
+    for(let i=1;i<=10;i++)r.getCell(i).border=BORDE;f++}
+  const cFin=f-1;
+  {const r=wc.getRow(f);r.getCell(1).value='TOTAL';for(let i=2;i<=10;i++){const c=r.getCell(i),col=L(i);c.value={formula:'SUM('+col+cIni+':'+col+cFin+')',result:i===10?porCasa.reduce((s,a)=>s+a.tot,0):null};c.numFmt=i%2?MON:'#,##0.##'}
+    for(let i=1;i<=10;i++){const c=r.getCell(i);c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};c.border=BORDE}}
+  f+=2;
+  /* cada casa: quién cobra cuánto */
+  for(const a of porCasa){
+    seccion(wc,f,casaName(a.id));f++;
+    cabecera(wc,f,['Hermano Mayor','Horas Día','Horas Noche','Horas Especial','Turnos finde','Total']);f++;const i0=f;
+    const lista=agrupar(rs.filter(x=>x.casa===a.id),'hm').sort((p,q)=>hmName(p.id).localeCompare(hmName(q.id),'es'));
+    for(const h of lista){const r=wc.getRow(f);r.getCell(1).value=hmName(h.id);['dia','noche','especial','finde'].forEach((t,i)=>{const c=r.getCell(2+i);c.value=h.cant[t]||0;c.numFmt=fmtQ(h.cant[t]||0)});
+      r.getCell(6).value=h.tot;r.getCell(6).numFmt=MON;for(let i=1;i<=6;i++)r.getCell(i).border=BORDE;f++}
+    const r=wc.getRow(f);r.getCell(1).value='Total '+casaName(a.id);r.getCell(6).value={formula:'SUM(F'+i0+':F'+(f-1)+')',result:a.tot};r.getCell(6).numFmt=MON;
+    for(let i=1;i<=6;i++){const c=r.getCell(i);c.font={bold:true};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:VERDE}};c.border=BORDE}f+=2;
+  }
+  if(!porCasa.length)wc.getCell(f,1).value='Sin horas cargadas para este período.';
+  const nombre='liquidacion-'+m+(casaF?'-'+slug(casaName(casaF)):'')+(hmF?'-'+slug(hmName(hmF)):'')+'.xlsx';
+  return {nombre,buf:await wb.xlsx.writeBuffer()};
+}
+$('#genXlsx').addEventListener('click',async()=>{const b=$('#genXlsx'),t=b.textContent;b.disabled=true;b.textContent='Generando…';
+  try{const {nombre,buf}=await construirExcel();bajar(nombre,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));toast('Excel generado: '+nombre)}
+  catch(e){const c=e&&e.code;if(c==='declined'){}else if(e&&e.message==='lib')toast('No se pudo cargar el generador de Excel. Revisá la conexión.');else if(c==='rate_limited')toast('Ya hay una descarga esperando confirmación.');else if(c==='host_unavailable')toast('Esta app no puede guardar archivos acá: abrila en un navegador o en la computadora.');else toast('No se pudo generar el Excel.')}
+  finally{b.disabled=false;b.textContent=t}});
+
+/* ---------- horas del mes ---------- */
+$('#hTipo').innerHTML=TIPOS.map(t=>'<option value="'+t.id+'">'+t.n+'</option>').join('');
+const actualizarForm=()=>{$('#hNuevoW').hidden=$('#hHm').value!=='__nuevo';$('#hCantL').textContent=$('#hTipo').value==='finde'?'Turnos':'Horas';
+  const {v}=valoresDe(mes()),val=num(v[$('#hTipo').value]),q=num($('#hCant').value);$('#hPrev').textContent=val?(q?cantTxt(q,$('#hTipo').value)+' × '+money(val)+' = '+money(q*val):'Valor: '+money(val)+($('#hTipo').value==='finde'?' por turno':' por hora')):'Sin valor cargado para este tipo.'};
+for(const id of ['#hHm','#hTipo','#hCant'])$(id).addEventListener('input',actualizarForm);
+function renderHoras(){
+  const m=mes(),casa=$('#lCasa').value,hm=$('#lHm').value,tipo=$('#lTipo').value;$('#hTit').textContent='Horas de '+mesTxt(m);
+  $('#itLista').textContent='Horas de '+mesTxt(m).split(' ')[0].toLowerCase();
+  $('#hFT').textContent=editH?'Editar registro':'Cargar horas en '+mesTxt(m);
+  const rs=filas(m,casa,hm).filter(r=>!tipo||r.tipo===tipo).sort((a,b)=>hmName(a.hm).localeCompare(hmName(b.hm),'es')||casaName(a.casa).localeCompare(casaName(b.casa),'es')||TIPOS.findIndex(t=>t.id===a.tipo)-TIPOS.findIndex(t=>t.id===b.tipo));
+  $('#copiarMes').hidden=S.horas.some(r=>r.mes===m)||!S.horas.some(r=>r.mes===mesMover(m,-1));
+  let prev=null;
+  $('#hLista').innerHTML=rs.length?'<table class="stack"><thead><tr><th>Hermano Mayor</th><th class="n">Cantidad</th><th>Tipo de hora</th><th>Casa</th><th class="n">Valor</th><th class="n">Subtotal</th><th></th></tr></thead><tbody>'+rs.map(r=>{const first=r.hm!==prev;prev=r.hm;return '<tr class="'+(first?'':'cont')+'"><td class="grp">'+(first?esc(hmName(r.hm)):'')+'</td><td class="n">'+esc(cantTxt(r.cant,r.tipo))+'</td><td>'+esc(TN[r.tipo]?.n||r.tipo)+'</td><td><span class="chip" style="--c:'+casaColor(r.casa)+'">'+esc(casaName(r.casa))+'</span></td><td class="n">'+esc(money(r.val))+'</td><td class="n"><b>'+esc(money(r.sub))+'</b></td><td class="n"><button class="alt" data-edh="'+esc(r.id)+'">Editar</button> <button class="alt" data-delh="'+esc(r.id)+'">Borrar</button></td></tr>'}).join('')+'</tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td></td><td class="n">'+esc(money(rs.reduce((s,r)=>s+r.sub,0)))+'</td><td></td></tr></tfoot></table>':'<p class="mute" style="margin:0">No hay horas cargadas para '+esc(mesTxt(m))+(casa||hm||tipo?' con estos filtros':'')+'.</p>';
+  const hsum=rs.filter(r=>r.tipo!=='finde').reduce((s,r)=>s+num(r.cant),0),fsum=rs.filter(r=>r.tipo==='finde').reduce((s,r)=>s+num(r.cant),0);
+  $('#lResumen').textContent=rs.length?rs.length+(rs.length===1?' registro · ':' registros · ')+fmtN(hsum)+' h'+(fsum?' · '+fmtN(fsum)+' turnos finde':'')+' · '+money(rs.reduce((s,r)=>s+r.sub,0))+((casa||hm||tipo)?' (filtrado)':''):'';
+  $('#lLimpiar').hidden=!(casa||hm||tipo);
+  actualizarForm();
+}
+function resetH(){editH=null;$('#hCant').value='';$('#hGo').textContent='Agregar';$('#hCancel').hidden=true;renderHoras()}
+$('#hCancel').onclick=resetH;
+$('#hF').addEventListener('submit',async e=>{e.preventDefault();const m=mes();let hm=$('#hHm').value;const tipo=$('#hTipo').value,casa=$('#hCasa').value,cant=num($('#hCant').value);
+  if(!casa){toast('Primero cargá una casa en la pestaña Casas.');return}
+  if(!(cant>0)){toast('Poné una cantidad mayor que cero.');return}
+  if(hm==='__nuevo'){const n=$('#hNuevo').value.trim();if(!n){toast('Escribí el nombre del nuevo Hermano Mayor.');return}
+    const ex=S.hm.find(o=>o.nombre.trim().toLowerCase()===n.toLowerCase());
+    if(ex)hm=ex.id;else{let id='hm-'+slug(n);if(S.hm.some(o=>o.id===id))id+='-'+Math.random().toString(36).slice(2,6);if(!(await w(()=>db.doc('operadores/'+id).set({nombre:n,telefono:''}))))return;hm=id;$('#hNuevo').value=''}}
+  const id=regId(m,hm,casa,tipo),existe=S.horas.find(r=>r.id===id&&r.id!==editH);
+  const ok=await w(async()=>{if(editH&&editH!==id)await db.doc('horas/'+editH).delete();await db.doc('horas/'+id).set({mes:m,hm,casa,tipo,cant})},existe?'Ya había un registro igual: se actualizó la cantidad':editH?'Registro actualizado':'Horas cargadas');
+  if(ok){const eraEd=!!editH;$('#hHm').value=hm;resetH();if(eraEd)setHtab('lista');else $('#hCant').focus()}});
+$('#copiarMes').addEventListener('click',async()=>{const m=mes(),p=mesMover(m,-1),rs=S.horas.filter(r=>r.mes===p);if(!rs.length)return;
+  const ok=await w(async()=>{for(const r of rs)await db.doc('horas/'+regId(m,r.hm,r.casa,r.tipo)).set({mes:m,hm:r.hm,casa:r.casa,tipo:r.tipo,cant:num(r.cant)})},rs.length+' registros copiados de '+mesTxt(p)+'. Ajustá las cantidades que cambien.');if(ok)setHtab('lista')});
+
+/* ---------- valores ---------- */
+$('#vCampos').innerHTML=TIPOS.map(t=>'<div><label for="v_'+t.id+'">'+t.n+(t.u==='turno'?' (por turno)':' (por hora)')+'</label><input id="v_'+t.id+'" type="number" min="0" step="any" inputmode="decimal"></div>').join('');
+function renderValores(){const m=mes(),vd=valoresDe(m);$('#vTit').textContent='Valores de '+mesTxt(m);
+  $('#vNota').hidden=vd.de===m;$('#vNota').textContent=vd.de?'Este mes todavía no tiene valores propios: abajo ves los de '+mesTxt(vd.de)+', que son los que se usan ahora. Si los guardás, quedan fijos para '+mesTxt(m)+'.':'Cargá el valor de cada tipo de hora.';
+  if(!document.activeElement?.closest('#tValores'))for(const t of TIPOS)$('#v_'+t.id).value=vd.v[t.id]??''}
+$('#tValores').addEventListener('submit',e=>{e.preventDefault();const m=mes(),d={};for(const t of TIPOS)d[t.id]=num($('#v_'+t.id).value);w(()=>db.doc('valores/'+m).set(d),'Valores de '+mesTxt(m)+' guardados')});
+
+/* ---------- hermanos mayores ---------- */
+function renderHm(){const m=mes();
+  $('#pLista').innerHTML=S.hm.length?'<table class="stack"><thead><tr><th>Nombre</th><th>Teléfono</th><th>Casas en '+esc(mesTxt(m))+'</th><th class="n">Total del mes</th><th></th></tr></thead><tbody>'+S.hm.slice().sort(byName).map(o=>{const rs=filas(m,'',o.id);const cs=[...new Set(rs.map(r=>r.casa))];return '<tr><td><b>'+esc(o.nombre)+'</b></td><td>'+esc(o.telefono||'')+'</td><td>'+(cs.map(c=>'<span class="chip" style="--c:'+casaColor(c)+'">'+esc(casaName(c))+'</span>').join(' ')||'<span class="mute">—</span>')+'</td><td class="n">'+esc(money(rs.reduce((s,r)=>s+r.sub,0)))+'</td><td class="n"><button class="alt" data-edp="'+esc(o.id)+'">Editar</button> <button class="alt" data-delp="'+esc(o.id)+'">Borrar</button></td></tr>'}).join('')+'</tbody></table>':'<p class="mute" style="margin:0">Todavía no hay Hermanos Mayores.</p>'}
+const resetP=()=>{editP=null;$('#pNom').value='';$('#pTel').value='';$('#pFT').textContent='Agregar Hermano Mayor';$('#pCancel').hidden=true};
+$('#pCancel').onclick=resetP;
+$('#pF').addEventListener('submit',async e=>{e.preventDefault();const n=$('#pNom').value.trim();if(!n){toast('Falta el nombre.');return}
+  let id=editP||'hm-'+slug(n);if(!editP&&S.hm.some(o=>o.id===id))id+='-'+Math.random().toString(36).slice(2,6);
+  if(await w(()=>db.doc('operadores/'+id).set({nombre:n,telefono:$('#pTel').value.trim()}),editP?'Hermano Mayor actualizado':'Hermano Mayor agregado'))resetP()});
+
+/* ---------- casas ---------- */
+function renderCasas(){const m=mes();
+  $('#cLista').innerHTML=S.casas.length?'<table class="stack"><thead><tr><th>Casa</th><th class="n">Horas en '+esc(mesTxt(m))+'</th><th class="n">Total del mes</th><th></th></tr></thead><tbody>'+S.casas.slice().sort(byName).map(c=>{const rs=filas(m,c.id,'');return '<tr><td><b><span class="dot" style="--c:'+casaColor(c.id)+'"></span>'+esc(c.nombre)+'</b></td><td class="n">'+esc(fmtN(rs.filter(r=>r.tipo!=='finde').reduce((s,r)=>s+num(r.cant),0)))+' h</td><td class="n">'+esc(money(rs.reduce((s,r)=>s+r.sub,0)))+'</td><td class="n"><button class="alt" data-edc="'+esc(c.id)+'">Renombrar</button> <button class="alt" data-delc="'+esc(c.id)+'">Borrar</button></td></tr>'}).join('')+'</tbody></table>':'<p class="mute" style="margin:0">Todavía no hay casas.</p>'}
+const resetC=()=>{editC=null;$('#cNom').value='';$('#cFT').textContent='Agregar casa';$('#cCancel').hidden=true};
+$('#cCancel').onclick=resetC;
+$('#cF').addEventListener('submit',async e=>{e.preventDefault();const n=$('#cNom').value.trim();if(!n){toast('Falta el nombre.');return}
+  let id=editC||'casa-'+slug(n);if(!editC&&S.casas.some(o=>o.id===id))id+='-'+Math.random().toString(36).slice(2,6);
+  if(await w(()=>db.doc('casas/'+id).set({nombre:n}),editC?'Casa renombrada':'Casa agregada'))resetC()});
+
+/* ---------- botones de las listas ---------- */
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.edh){const r=S.horas.find(x=>x.id===t.dataset.edh);if(!r)return;editH=r.id;$('#hHm').value=r.hm;$('#hTipo').value=r.tipo;$('#hCasa').value=r.casa;$('#hCant').value=r.cant;$('#hGo').textContent='Guardar cambios';$('#hCancel').hidden=false;setHtab('carga');$('#hF').scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(t.dataset.delh){confirm2(t,()=>w(()=>db.doc('horas/'+t.dataset.delh).delete(),'Registro borrado'));return}
+  if(t.dataset.edp){const o=S.hm.find(x=>x.id===t.dataset.edp);if(!o)return;editP=o.id;$('#pNom').value=o.nombre||'';$('#pTel').value=o.telefono||'';$('#pFT').textContent='Editar Hermano Mayor';$('#pCancel').hidden=false;$('#pNom').focus();return}
+  if(t.dataset.delp){const id=t.dataset.delp;if(S.horas.some(r=>r.hm===id)){toast('Tiene horas cargadas. Borrá primero sus registros en "Horas del mes".');return}confirm2(t,()=>w(()=>db.doc('operadores/'+id).delete(),'Hermano Mayor borrado'));return}
+  if(t.dataset.edc){const c=S.casas.find(x=>x.id===t.dataset.edc);if(!c)return;editC=c.id;$('#cNom').value=c.nombre;$('#cFT').textContent='Renombrar casa';$('#cCancel').hidden=false;$('#cNom').focus();return}
+  if(t.dataset.delc){const id=t.dataset.delc;if(S.horas.some(r=>r.casa===id)){toast('Esa casa tiene horas cargadas. Borrá primero esos registros.');return}confirm2(t,()=>w(()=>db.doc('casas/'+id).delete(),'Casa borrada'));return}
+});
+
+/* ---------- ajustes ---------- */
+$('#ajF').addEventListener('submit',e=>{e.preventDefault();w(()=>db.doc('ajustes/general').set({nombreCasa:$('#ajN').value.trim()||'Cruzar la Línea',moneda:$('#ajM').value.trim()||'$'}),'Ajustes guardados')});
+$('#pwF').addEventListener('submit',async e=>{e.preventDefault();const a=$('#pwA').value,n=$('#pwN').value;
+  if(n.length<8){toast('La nueva contraseña debe tener al menos 8 caracteres.');return}if(n!==$('#pwN2').value){toast('Las contraseñas nuevas no coinciden.');return}
+  try{const u=auth.currentUser;await FB.reauthenticateWithCredential(u,FB.EmailAuthProvider.credential(u.email,a));await FB.updatePassword(u,n);$('#pwF').reset();toast('Contraseña cambiada')}
+  catch(err){toast(/wrong-password|invalid-credential/.test(err&&err.code||'')?'La contraseña actual no es correcta.':'No se pudo cambiar la contraseña.')}});
+/* ---------- copia de seguridad ---------- */
+const COLS=['operadores','casas','horas','valores','ajustes'];
+$('#bkExp').addEventListener('click',()=>{const d={version:1,exportado:new Date().toISOString(),operadores:Object.fromEntries(S.hm.map(({id,...x})=>[id,x])),casas:Object.fromEntries(S.casas.map(({id,...x})=>[id,x])),horas:Object.fromEntries(S.horas.map(({id,...x})=>[id,x])),valores:S.valores,ajustes:{general:{nombreCasa:S.aj.nombreCasa,moneda:S.aj.moneda}}};
+  const f=new Date();bajar('copia-liquidacion-'+f.getFullYear()+'-'+pad(f.getMonth()+1)+'-'+pad(f.getDate())+'.json',new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));toast('Copia descargada')});
+$('#bkImp').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+  let d;try{d=JSON.parse(await file.text())}catch(err){toast('El archivo no es una copia válida.');return}
+  const ops=[];for(const c of COLS)for(const [id,x] of Object.entries(d[c]||{}))if(x&&typeof x==='object'&&/^[\w.\-@+:~]{1,200}$/.test(id))ops.push([c,id,x]);
+  if(!ops.length){toast('La copia no tiene datos para importar.');return}
+  const ok=await w(async()=>{for(let i=0;i<ops.length;i+=400){const b=FB.writeBatch(fs);for(const [c,id,x] of ops.slice(i,i+400))b.set(FB.doc(fs,c,id),x);await b.commit()}},ops.length+' registros importados');});
+/* ---------- sesión ---------- */
+$('#loginF').addEventListener('submit',async e=>{e.preventDefault();$('#lgM').textContent='';$('#lgB').disabled=true;
+  try{await FB.signInWithEmailAndPassword(auth,$('#lgE').value.trim(),$('#lgP').value);$('#lgP').value=''}
+  catch(err){const c=err&&err.code||'';$('#lgM').textContent=/too-many-requests/.test(c)?'Demasiados intentos. Esperá unos minutos.':/network/.test(c)?'Sin conexión. Revisá internet.':'Email o contraseña incorrectos.'}
+  finally{$('#lgB').disabled=false}});
+$('#lgOlvide').addEventListener('click',async()=>{const m=$('#lgE').value.trim();if(!m){$('#lgM').textContent='Escribí tu email arriba y volvé a tocar "Olvidé mi contraseña".';return}
+  try{await FB.sendPasswordResetEmail(auth,m)}catch(err){}$('#lgM').textContent='';toast('Si el email está registrado, te llegó un correo para elegir una contraseña nueva.')});
+const salir=()=>FB.signOut(auth);
+$('#coSalir').addEventListener('click',salir);$('#naSalir').addEventListener('click',salir);
+
+/* ---------- datos ---------- */
+setTab('panel');
+/* adaptador: misma forma de uso que antes, sobre Firestore */
+function mkdb(){const D=r=>({id:r.id,set:d=>FB.setDoc(r,d),update:d=>FB.updateDoc(r,d),delete:()=>FB.deleteDoc(r),
+    onSnapshot:(n,e)=>FB.onSnapshot(r,{includeMetadataChanges:true},s=>n({exists:s.exists(),data:()=>s.data(),metadata:s.metadata}),e)});
+  return {doc:p=>D(FB.doc(fs,p)),collection:c=>({doc:id=>D(id?FB.doc(fs,c,id):FB.doc(FB.collection(fs,c))),
+    onSnapshot:(n,e)=>FB.onSnapshot(FB.collection(fs,c),{includeMetadataChanges:true},s=>n({docs:s.docs.map(x=>({id:x.id,data:()=>x.data()})),metadata:s.metadata}),e)})}}
+function conectar(){
+  const timer=setTimeout(()=>status('No se pudo conectar con la base de datos todavía. Revisá tu conexión.'),10000);
+  const err=e=>{clearTimeout(timer);status(e&&e.code==='permission-denied'?'Tu cuenta no tiene permiso para leer los datos.':'Se perdió la conexión con los datos. Recargá la página.')};
+  const ok=s=>{if(!s.metadata.fromCache){clearTimeout(timer);status('')}};
+  const live=(col,key)=>db.collection(col).onSnapshot(s=>{ok(s);S[key]=s.docs.map(x=>Object.assign({id:x.id},x.data()));render()},err);
+  subs=[live('operadores','hm'),live('casas','casas'),live('horas','horas'),
+    db.collection('valores').onSnapshot(s=>{ok(s);S.valores=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));render()},err),
+    db.doc('ajustes/general').onSnapshot(s=>{ok(s);if(s.exists)S.aj=Object.assign({nombreCasa:'Cruzar la Línea',moneda:'$'},s.data());render()},err)];
+}
+(()=>{
+  const cfg=window.FIREBASE_CONFIG||{};
+  if(!window.FB||!cfg.apiKey||!cfg.projectId){estado='setup';render();return}
+  const app=FB.initializeApp(cfg);auth=FB.getAuth(app);
+  try{fs=FB.initializeFirestore(app,{localCache:FB.persistentLocalCache({tabManager:FB.persistentMultipleTabManager()})})}catch(e){fs=FB.initializeFirestore(app,{})}
+  db=mkdb();
+  FB.onAuthStateChanged(auth,async u=>{
+    subs.forEach(f=>{try{f()}catch(e){}});subs=[];S.hm=[];S.casas=[];S.horas=[];S.valores={};status('');
+    if(!u){estado='login';render();setTimeout(()=>$('#lgE').focus(),50);return}
+    let autorizado=false;try{autorizado=(await FB.getDoc(FB.doc(fs,'coordinadores',String(u.email).toLowerCase()))).exists()}catch(e){autorizado=false}
+    if(!autorizado){estado='noauth';$('#naMail').textContent=u.email||'';render();return}
+    estado='ok';render();conectar();
+  });
+})();
+}
+</script>
+</body>
+</html>

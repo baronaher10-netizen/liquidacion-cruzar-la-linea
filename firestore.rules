@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Un coordinador es un usuario con sesión iniciada cuyo email
+    // figura como documento en la colección "coordinadores".
+    function esCoordinador() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/coordinadores/$(request.auth.token.email.lower()));
+    }
+
+    // Cada coordinador solo puede comprobar si él mismo está autorizado.
+    // La lista se edita únicamente desde la consola de Firebase.
+    match /coordinadores/{email} {
+      allow read: if request.auth != null && request.auth.token.email.lower() == email;
+      allow write: if false;
+    }
+
+    match /operadores/{id} { allow read, write: if esCoordinador(); }
+    match /casas/{id}      { allow read, write: if esCoordinador(); }
+    match /horas/{id}      { allow read, write: if esCoordinador(); }
+    match /valores/{id}    { allow read, write: if esCoordinador(); }
+    match /ajustes/{id}    { allow read, write: if esCoordinador(); }
+
+    // Todo lo demás, cerrado.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
