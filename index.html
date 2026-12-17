@@ -102,6 +102,10 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .chip{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ink);white-space:nowrap}
 .note{font-size:14px;padding:10px 14px;border-radius:10px;background:light-dark(#eaf3fc,#14263a)}
 td.grp{font-weight:700}td.neg,td.neg b{color:var(--redk)}
+.hres{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
+.hres h3{font-size:19px}.hres table{font-size:15px}@media(min-width:601px){.hres th,.hres td{padding:7px 8px}}
+.hres tr.sel td{background:color-mix(in srgb,var(--pri) 10%,transparent);font-weight:600}
+.hres .movs{display:flex;flex-wrap:wrap;gap:6px}.hres .mv{font-size:13px;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}.hres .mv.neg{color:var(--redk)}
 .btnfile span{font:600 16px Barlow,sans-serif;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--line);font-weight:600;cursor:pointer;color:var(--ink)}
 .itabs{display:flex;gap:0;border-bottom:2px solid var(--line)}.itabs button{flex:none}
 @media(max-width:600px){.itabs button{flex:1 1 0;padding:4px 6px;white-space:normal;line-height:1.15;font-size:15px}}
@@ -162,6 +166,7 @@ td.grp{font-weight:700}td.neg,td.neg b{color:var(--redk)}
           <div><label for="hFecha">Fecha</label><input id="hFecha" type="date"></div>
         </div>
         <div class="row"><button type="submit" id="hGo" style="flex:0 0 auto">Agregar</button><button type="button" class="alt" id="hCancel" style="flex:0 0 auto" hidden>Cancelar edición</button><p id="hPrev" class="small mute" style="margin:0;flex:1 1 220px;align-self:center"></p></div>
+        <div id="hRes" class="hres" hidden></div>
       </form>
       <div class="card grid" id="hListaW" role="tabpanel" hidden>
         <div class="row" style="justify-content:space-between;align-items:center"><h2 style="flex:1 1 220px" id="hTit">Horas del mes</h2><button class="alt" id="copiarMes" style="flex:0 0 auto">Copiar del mes anterior</button></div>
@@ -438,7 +443,21 @@ const actualizarForm=()=>{$('#hNuevoW').hidden=$('#hHm').value!=='__nuevo';const
   const {v}=valoresDe(mes()),val=num(v[tp]),q=num($('#hCant').value);
   let t=val?(q?(sg<0?'− ':'+ ')+cantTxt(q,tp)+' × '+money(val)+' = '+(sg<0?'− ':'')+money(Math.round(q*val)):'Valor: '+money(val)+(esTurno(tp)?' por turno':' por hora')):'Sin valor cargado para este tipo.';
   const hm=$('#hHm').value,casa=$('#hCasa').value;if(hm&&hm!=='__nuevo'&&casa){const s=saldo(mes(),hm,casa,tp,editH);t+=' · Ya cargado en el mes: '+cantTxt(s,tp)}
-  $('#hPrev').textContent=t};
+  $('#hPrev').textContent=t;resumenHm()};
+function resumenHm(){const box=$('#hRes'),hm=$('#hHm').value,m=mes();
+  if(!hm||hm==='__nuevo'){box.hidden=true;return}
+  const rs=filas(m,'',hm),tp=$('#hTipo').value,cs=$('#hCasa').value;box.hidden=false;
+  if(!rs.length){box.innerHTML='<h3>'+esc(hmName(hm))+' · '+esc(mesTxt(m))+'</h3><p class="small mute" style="margin:0">Todavía no tiene horas cargadas este mes.</p>';return}
+  const g=new Map();for(const r of rs){const k=r.casa+'|'+r.tipo;const a=g.get(k)||{casa:r.casa,tipo:r.tipo,cant:0,sub:0,n:0};a.cant+=num(r.cant);a.sub+=r.sub;a.n++;g.set(k,a)}
+  const filasR=[...g.values()].sort((a,b)=>casaName(a.casa).localeCompare(casaName(b.casa),'es')||TIPOS.findIndex(t=>t.id===a.tipo)-TIPOS.findIndex(t=>t.id===b.tipo));
+  const tot=rs.reduce((s,r)=>s+r.sub,0),hs=rs.filter(r=>!esTurno(r.tipo)).reduce((s,r)=>s+num(r.cant),0),ts=rs.filter(r=>esTurno(r.tipo)).reduce((s,r)=>s+num(r.cant),0);
+  const ult=rs.slice().sort((a,b)=>String(b.fecha||'').localeCompare(String(a.fecha||''))||num(b.creado)-num(a.creado)).slice(0,6);
+  box.innerHTML='<h3>Ya cargado a '+esc(hmName(hm))+' en '+esc(mesTxt(m))+'</h3>'
+    +'<div class="scroll"><table class="stack"><thead><tr><th>Casa</th><th>Tipo de hora</th><th class="n">Cantidad</th><th class="n">Importe</th><th class="n">Movimientos</th></tr></thead><tbody>'
+    +filasR.map(a=>'<tr class="'+(a.casa===cs&&a.tipo===tp?'sel':'')+'"><td><span class="chip" style="--c:'+casaColor(a.casa)+'">'+esc(casaName(a.casa))+'</span></td><td>'+esc(TN[a.tipo]?.n||a.tipo)+'</td><td class="n">'+esc(cantTxt(a.cant,a.tipo))+'</td><td class="n">'+esc(money(a.sub))+'</td><td class="n">'+a.n+'</td></tr>').join('')
+    +'</tbody><tfoot><tr><td>Total</td><td></td><td class="n">'+esc(fmtN(hs))+' h'+(ts?' · '+esc(fmtN(ts))+(ts===1?' turno':' turnos'):'')+'</td><td class="n">'+esc(money(tot))+'</td><td class="n">'+rs.length+'</td></tr></tfoot></table></div>'
+    +'<div><span class="small mute">Últimos movimientos: </span><span class="movs">'+ult.map(r=>'<span class="mv'+(num(r.cant)<0?' neg':'')+'">'+esc(fechaTxt(r.fecha)+' · '+signo(r.cant)+' '+cantTxt(Math.abs(num(r.cant)),r.tipo)+' '+(TN[r.tipo]?.c||r.tipo)+' · '+casaName(r.casa))+'</span>').join('')+'</span></div>';
+}
 for(const id of ['#hHm','#hTipo','#hCant','#hOp','#hCasa'])$(id).addEventListener('input',actualizarForm);
 function rangoFecha(){const m=mes(),[y,mm]=m.split('-').map(Number),fin=m+'-'+pad(new Date(y,mm,0).getDate()),f=$('#hFecha');f.min=m+'-01';f.max=fin;
   if(!f.value||f.value.slice(0,7)!==m){const d=new Date(),hoy=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());f.value=hoy.slice(0,7)===m?hoy:m+'-01'}}
