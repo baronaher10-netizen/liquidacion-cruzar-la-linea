@@ -101,7 +101,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
 .chip{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ink);white-space:nowrap}
 .note{font-size:14px;padding:10px 14px;border-radius:10px;background:light-dark(#eaf3fc,#14263a)}
-td.grp{font-weight:700}
+td.grp{font-weight:700}td.neg,td.neg b{color:var(--redk)}
 .btnfile span{font:600 16px Barlow,sans-serif;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--line);font-weight:600;cursor:pointer;color:var(--ink)}
 .itabs{display:flex;gap:0;border-bottom:2px solid var(--line)}.itabs button{flex:none}
 @media(max-width:600px){.itabs button{flex:1 1 0;padding:4px 6px;white-space:normal;line-height:1.15;font-size:15px}}
@@ -155,9 +155,11 @@ td.grp{font-weight:700}
         <div class="row">
           <div style="flex:2 1 220px"><label for="hHm">Hermano Mayor</label><select id="hHm"></select></div>
           <div id="hNuevoW" style="flex:2 1 220px" hidden><label for="hNuevo">Nombre del nuevo Hermano Mayor</label><input id="hNuevo"></div>
+          <div style="flex:1 1 150px"><label for="hOp">Operación</label><select id="hOp"><option value="1">Sumar</option><option value="-1">Restar</option></select></div>
           <div style="flex:1 1 110px"><label for="hCant" id="hCantL">Horas</label><input id="hCant" type="number" min="0" step="0.5" inputmode="decimal"></div>
           <div><label for="hTipo">Tipo de hora</label><select id="hTipo"></select></div>
           <div><label for="hCasa">Casa</label><select id="hCasa"></select></div>
+          <div><label for="hFecha">Fecha</label><input id="hFecha" type="date"></div>
         </div>
         <div class="row"><button type="submit" id="hGo" style="flex:0 0 auto">Agregar</button><button type="button" class="alt" id="hCancel" style="flex:0 0 auto" hidden>Cancelar edición</button><p id="hPrev" class="small mute" style="margin:0;flex:1 1 220px;align-self:center"></p></div>
       </form>
@@ -238,8 +240,11 @@ td.grp{font-weight:700}
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TIPOS=[{id:'dia',n:'Día',u:'h'},{id:'noche',n:'Noche',u:'h'},{id:'especial',n:'Especial',u:'h'},{id:'finde',n:'Turno Finde',u:'turno'}];
+const TIPOS=[{id:'dia',n:'Día',c:'Día',u:'h'},{id:'noche',n:'Noche',c:'Noche',u:'h'},{id:'especial',n:'Especial',c:'Especial',u:'h'},{id:'cocina',n:'Cocina',c:'Cocina',u:'h'},{id:'finde',n:'Turno Finde CB',c:'Finde CB',u:'turno'},{id:'findedb',n:'Turno Finde DB',c:'Finde DB',u:'turno'}];
+const esTurno=t=>TN[t]?.u==='turno',T_HORA=TIPOS.filter(t=>t.u==='h'),T_TURNO=TIPOS.filter(t=>t.u==='turno');
 const TN=Object.fromEntries(TIPOS.map(t=>[t.id,t]));
+const fechaTxt=f=>f?f.split('-').reverse().join('/'):'Carga inicial';
+const signo=n=>num(n)<0?'−':'+';
 const COLORES=['var(--pri)','var(--green)','light-dark(#e08a00,#ffb547)','light-dark(#7a4fc0,#b493f0)','light-dark(#c0392b,#ff8a7a)','light-dark(#5b616b,#a3aab5)'];
 const S={hm:[],casas:[],horas:[],valores:{},acc:null,aj:{nombreCasa:'Cruzar la Línea',moneda:'$'}};
 let db=null,fs=null,auth=null,estado='cargando',tab='panel',htab='carga',editH=null,editP=null,editC=null,subs=[];
@@ -251,14 +256,13 @@ const mesMover=(m,k)=>{const [y,mm]=m.split('-').map(Number);const d=new Date(y,
 const mesTxt=m=>{const [y,mm]=m.split('-').map(Number);const t=new Date(y,mm-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'});return t.charAt(0).toUpperCase()+t.slice(1)};
 const num=n=>Number(n)||0;
 const fmtN=n=>(Math.round(n*10)/10).toLocaleString('es-AR');
-const money=n=>(S.aj.moneda||'$')+' '+Math.round(n).toLocaleString('es-AR');
-const cantTxt=(q,t)=>fmtN(q)+' '+(TN[t]?.u==='turno'?(num(q)===1?'turno':'turnos'):'h');
+const money=n=>(Math.round(n)<0?'− ':'')+(S.aj.moneda||'$')+' '+Math.abs(Math.round(n)).toLocaleString('es-AR');
+const cantTxt=(q,t)=>fmtN(q)+' '+(esTurno(t)?(Math.abs(num(q))===1?'turno':'turnos'):'h');
 const slug=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'x';
 const hmName=id=>(S.hm.find(o=>o.id===id)||{}).nombre||'(Hermano Mayor eliminado)';
 const casaName=id=>(S.casas.find(o=>o.id===id)||{}).nombre||'(casa eliminada)';
 const casaColor=id=>{const i=S.casas.slice().sort(byName).findIndex(c=>c.id===id);return COLORES[(i<0?COLORES.length-1:i)%COLORES.length]};
 const byName=(a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es');
-const regId=(mes,hm,casa,tipo)=>mes+'_'+hm+'_'+casa+'_'+tipo;
 function valoresDe(mes){if(S.valores[mes])return {v:S.valores[mes],de:mes};const prev=Object.keys(S.valores).sort().filter(k=>k<mes).pop();return prev?{v:S.valores[prev],de:prev}:{v:{},de:null}}
 
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
@@ -308,17 +312,17 @@ function renderPanel(){
   $('#pNota').hidden=vd.de===m;$('#pNota').textContent=vd.de?'Este mes no tiene valores propios: se usan los de '+mesTxt(vd.de)+'. Podés cargarlos en la pestaña Valores.':'Este mes no tiene valores cargados y no hay meses anteriores con valores: los importes dan $ 0. Cargalos en la pestaña Valores.';
   const rs=filas(m,casa,hm),porHm=agrupar(rs,'hm').sort((a,b)=>b.tot-a.tot),porCasa=agrupar(rs,'casa');
   const tot=rs.reduce((s,r)=>s+r.sub,0),q=t=>rs.filter(r=>r.tipo===t).reduce((s,r)=>s+num(r.cant),0),$t=t=>rs.filter(r=>r.tipo===t).reduce((s,r)=>s+r.sub,0);
-  const horas=q('dia')+q('noche')+q('especial');
+  const horas=T_HORA.reduce((s,t)=>s+q(t.id),0),turnos=T_TURNO.reduce((s,t)=>s+q(t.id),0),$turnos=T_TURNO.reduce((s,t)=>s+$t(t.id),0);
   $('#kpis').style.setProperty('--n',3+porCasa.length);
   $('#kpis').innerHTML='<div class="kpi big"><span class="small mute">Total a pagar</span><b>'+esc(money(tot))+'</b><span class="small mute">'+porHm.length+' Hermanos Mayores</span></div>'
-    +'<div class="kpi"><span class="small mute">Horas</span><b>'+esc(fmtN(horas))+' h</b><span class="small mute">Día '+esc(fmtN(q('dia')))+' · Noche '+esc(fmtN(q('noche')))+' · Especial '+esc(fmtN(q('especial')))+'</span></div>'
-    +'<div class="kpi"><span class="small mute">Turnos finde</span><b>'+esc(fmtN(q('finde')))+'</b><span class="small mute">'+esc(money($t('finde')))+'</span></div>'
-    +porCasa.sort((a,b)=>b.tot-a.tot).map(c=>'<div class="kpi"><span class="small mute"><span class="dot" style="--c:'+casaColor(c.id)+'"></span>'+esc(casaName(c.id))+'</span><b>'+esc(money(c.tot))+'</b><span class="small mute">'+esc(fmtN((c.cant.dia||0)+(c.cant.noche||0)+(c.cant.especial||0)))+' h · '+esc(fmtN(c.cant.finde||0))+' turnos finde</span></div>').join('');
+    +'<div class="kpi"><span class="small mute">Horas</span><b>'+esc(fmtN(horas))+' h</b><span class="small mute">'+T_HORA.map(t=>esc(t.c+' '+fmtN(q(t.id)))).join(' · ')+'</span></div>'
+    +'<div class="kpi"><span class="small mute">Turnos finde</span><b>'+esc(fmtN(turnos))+'</b><span class="small mute">'+T_TURNO.map(t=>esc(t.c.replace('Finde ','')+' '+fmtN(q(t.id)))).join(' · ')+' · '+esc(money($turnos))+'</span></div>'
+    +porCasa.sort((a,b)=>b.tot-a.tot).map(c=>'<div class="kpi"><span class="small mute"><span class="dot" style="--c:'+casaColor(c.id)+'"></span>'+esc(casaName(c.id))+'</span><b>'+esc(money(c.tot))+'</b><span class="small mute">'+esc(fmtN(T_HORA.reduce((s,t)=>s+(c.cant[t.id]||0),0)))+' h · '+esc((n=>fmtN(n)+(n===1?' turno finde':' turnos finde'))(T_TURNO.reduce((s,t)=>s+(c.cant[t.id]||0),0)))+'</span></div>').join('');
   const casasUsadas=[...new Set(rs.map(r=>r.casa))].sort((a,b)=>casaName(a).localeCompare(casaName(b),'es'));
   $('#legend').innerHTML=casasUsadas.map(c=>'<span><span class="dot" style="--c:'+casaColor(c)+'"></span>'+esc(casaName(c))+'</span>').join('');
   const mx=Math.max(1,...porHm.map(a=>a.tot));
   $('#bars').innerHTML=porHm.length?porHm.map(a=>'<div class="br"><span class="nm" title="'+esc(hmName(a.id))+'">'+esc(hmName(a.id))+'</span><span class="tr" style="width:'+(a.tot/mx*100)+'%">'+casasUsadas.filter(c=>a.casa[c]).map(c=>'<i style="--c:'+casaColor(c)+';width:'+(a.casa[c]/a.tot*100)+'%" title="'+esc(casaName(c)+': '+money(a.casa[c]))+'"></i>').join('')+'</span><span class="v">'+esc(money(a.tot))+'</span></div>').join(''):'<p class="mute" style="margin:0">No hay horas cargadas para este mes. Cargalas en "Horas del mes" o copiá las del mes anterior.</p>';
-  const th='<th class="n">Día</th><th class="n">Noche</th><th class="n">Especial</th><th class="n">Turnos finde</th>';
+  const th=TIPOS.map(t=>'<th class="n">'+esc(t.c)+'</th>').join('');
   const celdas=a=>TIPOS.map(t=>'<td class="n">'+(a.cant[t.id]?esc(fmtN(a.cant[t.id]))+'<br><span class="small mute">'+esc(money(a.sub[t.id]))+'</span>':'<span class="mute">—</span>')+'</td>').join('');
   const T={cant:{},sub:{},tot};for(const r of rs){T.cant[r.tipo]=(T.cant[r.tipo]||0)+num(r.cant);T.sub[r.tipo]=(T.sub[r.tipo]||0)+r.sub}
   const pie='<tfoot><tr><td>Total</td>'+TIPOS.map(t=>'<td class="n">'+esc(fmtN(T.cant[t.id]||0))+'<br><span class="small">'+esc(money(T.sub[t.id]||0))+'</span></td>').join('')+'<td class="n">'+esc(money(tot))+'</td></tr></tfoot>';
@@ -331,25 +335,29 @@ function cargarExcelJS(){if(window.ExcelJS)return Promise.resolve();return new P
 async function construirExcel(){
   await cargarExcelJS();
   const m=mes(),casaF=$('#fCasa').value,hmF=$('#fHm').value,vd=valoresDe(m),v=vd.v,org=S.aj.nombreCasa||'Cruzar la Línea';
-  const rs=filas(m,casaF,hmF).sort((a,b)=>hmName(a.hm).localeCompare(hmName(b.hm),'es')||casaName(a.casa).localeCompare(casaName(b.casa),'es')||TIPOS.findIndex(t=>t.id===a.tipo)-TIPOS.findIndex(t=>t.id===b.tipo));
-  const AZUL='FF0A62B0',CLARO='FFEAF3FC',VERDE='FFE3F8F3',GRIS='FF5B616B',MON='"$" #,##0',BORDE={top:{style:'thin',color:{argb:'FFD5DAE1'}},bottom:{style:'thin',color:{argb:'FFD5DAE1'}},left:{style:'thin',color:{argb:'FFD5DAE1'}},right:{style:'thin',color:{argb:'FFD5DAE1'}}};
-  const fmtQ=q=>Number.isInteger(num(q))?'#,##0':'#,##0.0';
+  const rs=filas(m,casaF,hmF).sort((a,b)=>hmName(a.hm).localeCompare(hmName(b.hm),'es')||String(a.fecha||'').localeCompare(String(b.fecha||''))||casaName(a.casa).localeCompare(casaName(b.casa),'es')||TIPOS.findIndex(t=>t.id===a.tipo)-TIPOS.findIndex(t=>t.id===b.tipo)||num(a.creado)-num(b.creado));
+  const AZUL='FF0A62B0',CLARO='FFEAF3FC',VERDE='FFE3F8F3',GRIS='FF5B616B',ROJO='FFC0392B',MON='"$" #,##0;[Red]-"$" #,##0',BORDE={top:{style:'thin',color:{argb:'FFD5DAE1'}},bottom:{style:'thin',color:{argb:'FFD5DAE1'}},left:{style:'thin',color:{argb:'FFD5DAE1'}},right:{style:'thin',color:{argb:'FFD5DAE1'}}};
+  const fmtQ=q=>Number.isInteger(num(q))?'#,##0;[Red]-#,##0':'#,##0.0;[Red]-#,##0.0';
+  const L=n=>{let s='';while(n>0){const r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s};
   const filtro=[casaF?casaName(casaF):'Todas las casas',hmF?hmName(hmF):'Todos los Hermanos Mayores'].join(' · ');
   const gen=new Date().toLocaleString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
   const wb=new ExcelJS.Workbook();wb.creator=org;wb.created=new Date();
+  const solido=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}});
   const encabezado=(ws,titulo,cols)=>{
-    ws.mergeCells(1,1,1,cols);const t=ws.getCell(1,1);t.value=org+' · '+titulo;t.font={bold:true,size:16,color:{argb:'FFFFFFFF'}};t.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};t.alignment={vertical:'middle'};ws.getRow(1).height=30;
+    ws.mergeCells(1,1,1,cols);const t=ws.getCell(1,1);t.value=org+' · '+titulo;t.font={bold:true,size:16,color:{argb:'FFFFFFFF'}};t.fill=solido(AZUL);t.alignment={vertical:'middle'};ws.getRow(1).height=30;
     [['Período',mesTxt(m)],['Filtros',filtro],['Generado',gen]].forEach(([k,x],i)=>{const r=ws.getRow(2+i);r.getCell(1).value=k;r.getCell(1).font={bold:true,color:{argb:GRIS}};r.getCell(2).value=x});
-    if(vd.de!==m){const r=ws.getRow(5);r.getCell(1).value='Aviso';r.getCell(1).font={bold:true,color:{argb:'FFC0392B'}};r.getCell(2).value=vd.de?'Este mes no tiene valores propios: se usaron los de '+mesTxt(vd.de)+'.':'No hay valores cargados: los importes dan $ 0.'}
+    if(vd.de!==m){const r=ws.getRow(5);r.getCell(1).value='Aviso';r.getCell(1).font={bold:true,color:{argb:ROJO}};r.getCell(2).value=vd.de?'Este mes no tiene valores propios: se usaron los de '+mesTxt(vd.de)+'.':'No hay valores cargados: los importes dan $ 0.'}
   };
-  const cabecera=(ws,fila,textos)=>{const r=ws.getRow(fila);textos.forEach((x,i)=>{const c=r.getCell(i+1);c.value=x;c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};c.border=BORDE;c.alignment={vertical:'middle',horizontal:i===0?'left':'center',wrapText:true}});r.height=30};
+  const cabecera=(ws,fila,textos)=>{const r=ws.getRow(fila);textos.forEach((x,i)=>{const c=r.getCell(i+1);c.value=x;c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill=solido(AZUL);c.border=BORDE;c.alignment={vertical:'middle',horizontal:i===0?'left':'center',wrapText:true}});r.height=32};
+  const totalFila=(ws,fila,n)=>{for(let i=1;i<=n;i++){const c=ws.getCell(fila,i);c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill=solido(AZUL);c.border=BORDE}};
   const seccion=(ws,fila,txt)=>{const c=ws.getCell(fila,1);c.value=txt;c.font={bold:true,size:13,color:{argb:AZUL}}};
-  const L=n=>String.fromCharCode(64+n);
+  const etq=t=>(t.u==='turno'?'Turnos ':'Horas ')+t.c.replace('Finde ','finde ');
+  const NT=TIPOS.length,iHoras=TIPOS.map((t,i)=>t.u==='h'?i:-1).filter(i=>i>=0);
 
   /* ===== Hoja 1: Reporte general ===== */
   const ws=wb.addWorksheet('Reporte general',{views:[{showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});
-  ws.columns=[{width:26},{width:20},{width:16},{width:12},{width:10},{width:14},{width:16},{width:16},{width:16}];
-  encabezado(ws,'Liquidación de horas',7);
+  ws.columns=[{width:26},...TIPOS.map(()=>({width:13})),{width:13},{width:17}];
+  encabezado(ws,'Liquidación de horas',NT+3);
   let f=7;
   seccion(ws,f,'Valores del mes');f++;
   cabecera(ws,f,['Tipo de hora','Unidad','Valor']);f++;
@@ -358,59 +366,60 @@ async function construirExcel(){
   f++;
   /* resumen por Hermano Mayor */
   seccion(ws,f,'Resumen por Hermano Mayor');f++;
-  const hdrRes=['Hermano Mayor','Horas Día','Horas Noche','Horas Especial','Turnos finde','Total horas','Total a pagar'];
-  cabecera(ws,f,hdrRes);const fResIni=f+1;f++;
+  const cTotH=NT+2,cTot=NT+3;
+  cabecera(ws,f,['Hermano Mayor',...TIPOS.map(etq),'Total horas','Total a pagar']);const fResIni=f+1;f++;
   const porHm=agrupar(rs,'hm').sort((a,b)=>hmName(a.id).localeCompare(hmName(b.id),'es'));
   for(const a of porHm){const r=ws.getRow(f);r.getCell(1).value=hmName(a.id);
-    ['dia','noche','especial','finde'].forEach((t,i)=>{const c=r.getCell(2+i);c.value=a.cant[t]||0;c.numFmt=fmtQ(a.cant[t]||0)});
-    r.getCell(6).value={formula:'B'+f+'+C'+f+'+D'+f,result:(a.cant.dia||0)+(a.cant.noche||0)+(a.cant.especial||0)};r.getCell(6).numFmt='#,##0.##';
-    r.getCell(7).value=a.tot;r.getCell(7).numFmt=MON;r.getCell(7).font={bold:true};
-    for(let i=1;i<=7;i++){r.getCell(i).border=BORDE;if((f-fResIni)%2)r.getCell(i).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF7F8FA'}}}f++}
+    TIPOS.forEach((t,i)=>{const c=r.getCell(2+i);c.value=a.cant[t.id]||0;c.numFmt=fmtQ(a.cant[t.id]||0)});
+    r.getCell(cTotH).value={formula:iHoras.map(i=>L(2+i)+f).join('+'),result:T_HORA.reduce((s,t)=>s+(a.cant[t.id]||0),0)};r.getCell(cTotH).numFmt='#,##0.##';
+    r.getCell(cTot).value=a.tot;r.getCell(cTot).numFmt=MON;r.getCell(cTot).font={bold:true};
+    for(let i=1;i<=cTot;i++){r.getCell(i).border=BORDE;if((f-fResIni)%2)r.getCell(i).fill=solido('FFF7F8FA')}f++}
   const fResFin=f-1;
-  {const r=ws.getRow(f);r.getCell(1).value='TOTAL';for(let i=2;i<=7;i++){const c=r.getCell(i);const col=L(i);c.value={formula:'SUM('+col+fResIni+':'+col+fResFin+')',result:i===7?porHm.reduce((s,a)=>s+a.tot,0):null};c.numFmt=i===7?MON:'#,##0.##'}
-    for(let i=1;i<=7;i++){const c=r.getCell(i);c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};c.border=BORDE}}
+  {const r=ws.getRow(f);r.getCell(1).value='TOTAL';for(let i=2;i<=cTot;i++){const c=r.getCell(i),col=L(i);c.value={formula:'SUM('+col+fResIni+':'+col+fResFin+')',result:i===cTot?porHm.reduce((s,a)=>s+a.tot,0):null};c.numFmt=i===cTot?MON:'#,##0.##'}totalFila(ws,f,cTot)}
   f+=2;
-  /* detalle */
-  seccion(ws,f,'Detalle por Hermano Mayor');f++;
-  cabecera(ws,f,['Hermano Mayor','Casa','Tipo de hora','Cantidad','Unidad','Valor','Subtotal']);f++;
+  /* detalle de movimientos */
+  seccion(ws,f,'Detalle de movimientos');f++;
+  cabecera(ws,f,['Hermano Mayor','Fecha','Casa','Tipo de hora','Cantidad','Unidad','Valor','Subtotal']);f++;
   const filasSub=[];let prev=null,ini=f;
-  const cerrar=(nombre)=>{const r=ws.getRow(f);r.getCell(1).value='Subtotal '+nombre;r.getCell(7).value={formula:'SUM(G'+ini+':G'+(f-1)+')',result:rs.filter(x=>hmName(x.hm)===nombre).reduce((s,x)=>s+x.sub,0)};r.getCell(7).numFmt=MON;
-    for(let i=1;i<=7;i++){const c=r.getCell(i);c.font={bold:true};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:CLARO}};c.border=BORDE}filasSub.push(f);f++};
+  const cerrar=nombre=>{const r=ws.getRow(f);r.getCell(1).value='Subtotal '+nombre;r.getCell(8).value={formula:'SUM(H'+ini+':H'+(f-1)+')',result:rs.filter(x=>hmName(x.hm)===nombre).reduce((s,x)=>s+x.sub,0)};r.getCell(8).numFmt=MON;
+    for(let i=1;i<=8;i++){const c=r.getCell(i);c.font={bold:true};c.fill=solido(CLARO);c.border=BORDE}filasSub.push(f);f++};
   for(const x of rs){const n=hmName(x.hm);if(prev!==null&&n!==prev){cerrar(prev);ini=f}prev=n;
-    const r=ws.getRow(f);r.getCell(1).value=n;r.getCell(2).value=casaName(x.casa);r.getCell(3).value=TN[x.tipo]?.n||x.tipo;
-    r.getCell(4).value=num(x.cant);r.getCell(4).numFmt=fmtQ(x.cant);r.getCell(5).value=TN[x.tipo]?.u==='turno'?(num(x.cant)===1?'turno':'turnos'):(num(x.cant)===1?'hora':'horas');
-    r.getCell(6).value={formula:'C'+filaValor[x.tipo],result:x.val};r.getCell(6).numFmt=MON;
-    r.getCell(7).value={formula:'ROUND(D'+f+'*F'+f+',0)',result:x.sub};r.getCell(7).numFmt=MON;
-    for(let i=1;i<=7;i++)r.getCell(i).border=BORDE;f++}
+    const r=ws.getRow(f),q=num(x.cant);r.getCell(1).value=n;
+    if(x.fecha){const [y,mm,dd]=x.fecha.split('-').map(Number);r.getCell(2).value=new Date(Date.UTC(y,mm-1,dd));r.getCell(2).numFmt='dd/mm/yyyy'}else r.getCell(2).value='Carga inicial';
+    r.getCell(3).value=casaName(x.casa);r.getCell(4).value=TN[x.tipo]?.n||x.tipo;
+    r.getCell(5).value=q;r.getCell(5).numFmt=fmtQ(q);r.getCell(6).value=esTurno(x.tipo)?(Math.abs(q)===1?'turno':'turnos'):(Math.abs(q)===1?'hora':'horas');
+    r.getCell(7).value={formula:'C'+filaValor[x.tipo],result:x.val};r.getCell(7).numFmt=MON;
+    r.getCell(8).value={formula:'ROUND(E'+f+'*G'+f+',0)',result:x.sub};r.getCell(8).numFmt=MON;
+    if(q<0)for(const i of [5,8])r.getCell(i).font={color:{argb:ROJO}};
+    for(let i=1;i<=8;i++)r.getCell(i).border=BORDE;f++}
   if(prev!==null)cerrar(prev);
-  {const r=ws.getRow(f);r.getCell(1).value='TOTAL A PAGAR';r.getCell(7).value={formula:filasSub.length?filasSub.map(k=>'G'+k).join('+'):'0',result:rs.reduce((s,x)=>s+x.sub,0)};r.getCell(7).numFmt=MON;
-    for(let i=1;i<=7;i++){const c=r.getCell(i);c.font={bold:true,size:12,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};c.border=BORDE}r.height=22}
+  {const r=ws.getRow(f);r.getCell(1).value='TOTAL A PAGAR';r.getCell(8).value={formula:filasSub.length?filasSub.map(k=>'H'+k).join('+'):'0',result:rs.reduce((s,x)=>s+x.sub,0)};r.getCell(8).numFmt=MON;
+    totalFila(ws,f,8);for(let i=1;i<=8;i++)ws.getCell(f,i).font={bold:true,size:12,color:{argb:'FFFFFFFF'}};r.height=22}
   if(!rs.length)ws.getCell(f-1,1).value='Sin horas cargadas para este período.';
 
   /* ===== Hoja 2: Resumen por casa ===== */
+  const nC=1+NT*2+1;
   const wc=wb.addWorksheet('Resumen por casa',{views:[{showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});
-  wc.columns=[{width:26},{width:12},{width:15},{width:12},{width:15},{width:12},{width:15},{width:12},{width:15},{width:17}];
-  encabezado(wc,'Resumen por casa',10);
+  wc.columns=[{width:26},...TIPOS.flatMap(()=>[{width:15},{width:15}]),{width:17}];
+  encabezado(wc,'Resumen por casa',nC);
   f=7;seccion(wc,f,'Totales por casa');f++;
-  cabecera(wc,f,['Casa','Horas Día','$ Día','Horas Noche','$ Noche','Horas Especial','$ Especial','Turnos finde','$ Turnos finde','Total a pagar']);f++;
+  cabecera(wc,f,['Casa',...TIPOS.flatMap(t=>[etq(t),'$ '+t.c]),'Total a pagar']);f++;
   const porCasa=agrupar(rs,'casa').sort((a,b)=>casaName(a.id).localeCompare(casaName(b.id),'es'));const cIni=f;
   for(const a of porCasa){const r=wc.getRow(f);r.getCell(1).value=casaName(a.id);r.getCell(1).font={bold:true};
     TIPOS.forEach((t,i)=>{const q=r.getCell(2+i*2),s=r.getCell(3+i*2);q.value=a.cant[t.id]||0;q.numFmt=fmtQ(a.cant[t.id]||0);s.value=a.sub[t.id]||0;s.numFmt=MON});
-    r.getCell(10).value={formula:'C'+f+'+E'+f+'+G'+f+'+I'+f,result:a.tot};r.getCell(10).numFmt=MON;r.getCell(10).font={bold:true};
-    for(let i=1;i<=10;i++)r.getCell(i).border=BORDE;f++}
+    r.getCell(nC).value={formula:TIPOS.map((t,i)=>L(3+i*2)+f).join('+'),result:a.tot};r.getCell(nC).numFmt=MON;r.getCell(nC).font={bold:true};
+    for(let i=1;i<=nC;i++)r.getCell(i).border=BORDE;f++}
   const cFin=f-1;
-  {const r=wc.getRow(f);r.getCell(1).value='TOTAL';for(let i=2;i<=10;i++){const c=r.getCell(i),col=L(i);c.value={formula:'SUM('+col+cIni+':'+col+cFin+')',result:i===10?porCasa.reduce((s,a)=>s+a.tot,0):null};c.numFmt=i%2?MON:'#,##0.##'}
-    for(let i=1;i<=10;i++){const c=r.getCell(i);c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};c.border=BORDE}}
+  {const r=wc.getRow(f);r.getCell(1).value='TOTAL';for(let i=2;i<=nC;i++){const c=r.getCell(i),col=L(i);c.value={formula:'SUM('+col+cIni+':'+col+cFin+')',result:i===nC?porCasa.reduce((s,a)=>s+a.tot,0):null};c.numFmt=(i%2||i===nC)?MON:'#,##0.##'}totalFila(wc,f,nC)}
   f+=2;
-  /* cada casa: quién cobra cuánto */
   for(const a of porCasa){
     seccion(wc,f,casaName(a.id));f++;
-    cabecera(wc,f,['Hermano Mayor','Horas Día','Horas Noche','Horas Especial','Turnos finde','Total']);f++;const i0=f;
+    cabecera(wc,f,['Hermano Mayor',...TIPOS.map(etq),'Total']);f++;const i0=f,cT=NT+2;
     const lista=agrupar(rs.filter(x=>x.casa===a.id),'hm').sort((p,q)=>hmName(p.id).localeCompare(hmName(q.id),'es'));
-    for(const h of lista){const r=wc.getRow(f);r.getCell(1).value=hmName(h.id);['dia','noche','especial','finde'].forEach((t,i)=>{const c=r.getCell(2+i);c.value=h.cant[t]||0;c.numFmt=fmtQ(h.cant[t]||0)});
-      r.getCell(6).value=h.tot;r.getCell(6).numFmt=MON;for(let i=1;i<=6;i++)r.getCell(i).border=BORDE;f++}
-    const r=wc.getRow(f);r.getCell(1).value='Total '+casaName(a.id);r.getCell(6).value={formula:'SUM(F'+i0+':F'+(f-1)+')',result:a.tot};r.getCell(6).numFmt=MON;
-    for(let i=1;i<=6;i++){const c=r.getCell(i);c.font={bold:true};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:VERDE}};c.border=BORDE}f+=2;
+    for(const hh of lista){const r=wc.getRow(f);r.getCell(1).value=hmName(hh.id);TIPOS.forEach((t,i)=>{const c=r.getCell(2+i);c.value=hh.cant[t.id]||0;c.numFmt=fmtQ(hh.cant[t.id]||0)});
+      r.getCell(cT).value=hh.tot;r.getCell(cT).numFmt=MON;for(let i=1;i<=cT;i++)r.getCell(i).border=BORDE;f++}
+    const r=wc.getRow(f);r.getCell(1).value='Total '+casaName(a.id);r.getCell(cT).value={formula:'SUM('+L(cT)+i0+':'+L(cT)+(f-1)+')',result:a.tot};r.getCell(cT).numFmt=MON;
+    for(let i=1;i<=cT;i++){const c=r.getCell(i);c.font={bold:true};c.fill=solido(VERDE);c.border=BORDE}f+=2;
   }
   if(!porCasa.length)wc.getCell(f,1).value='Sin horas cargadas para este período.';
   const nombre='liquidacion-'+m+(casaF?'-'+slug(casaName(casaF)):'')+(hmF?'-'+slug(hmName(hmF)):'')+'.xlsx';
@@ -423,35 +432,48 @@ $('#genXlsx').addEventListener('click',async()=>{const b=$('#genXlsx'),t=b.textC
 
 /* ---------- horas del mes ---------- */
 $('#hTipo').innerHTML=TIPOS.map(t=>'<option value="'+t.id+'">'+t.n+'</option>').join('');
-const actualizarForm=()=>{$('#hNuevoW').hidden=$('#hHm').value!=='__nuevo';$('#hCantL').textContent=$('#hTipo').value==='finde'?'Turnos':'Horas';
-  const {v}=valoresDe(mes()),val=num(v[$('#hTipo').value]),q=num($('#hCant').value);$('#hPrev').textContent=val?(q?cantTxt(q,$('#hTipo').value)+' × '+money(val)+' = '+money(q*val):'Valor: '+money(val)+($('#hTipo').value==='finde'?' por turno':' por hora')):'Sin valor cargado para este tipo.'};
-for(const id of ['#hHm','#hTipo','#hCant'])$(id).addEventListener('input',actualizarForm);
+const saldo=(m,hm,casa,tipo,excepto)=>S.horas.filter(r=>r.mes===m&&r.hm===hm&&r.casa===casa&&r.tipo===tipo&&r.id!==excepto).reduce((s,r)=>s+num(r.cant),0);
+const actualizarForm=()=>{$('#hNuevoW').hidden=$('#hHm').value!=='__nuevo';const tp=$('#hTipo').value,sg=Number($('#hOp').value);$('#hCantL').textContent=(esTurno(tp)?'Turnos':'Horas')+(sg<0?' a restar':' a sumar');
+  $('#hGo').textContent=editH?'Guardar cambios':sg<0?'Restar':'Agregar';$('#hGo').style.background=sg<0?'var(--redk)':'';
+  const {v}=valoresDe(mes()),val=num(v[tp]),q=num($('#hCant').value);
+  let t=val?(q?(sg<0?'− ':'+ ')+cantTxt(q,tp)+' × '+money(val)+' = '+(sg<0?'− ':'')+money(Math.round(q*val)):'Valor: '+money(val)+(esTurno(tp)?' por turno':' por hora')):'Sin valor cargado para este tipo.';
+  const hm=$('#hHm').value,casa=$('#hCasa').value;if(hm&&hm!=='__nuevo'&&casa){const s=saldo(mes(),hm,casa,tp,editH);t+=' · Ya cargado en el mes: '+cantTxt(s,tp)}
+  $('#hPrev').textContent=t};
+for(const id of ['#hHm','#hTipo','#hCant','#hOp','#hCasa'])$(id).addEventListener('input',actualizarForm);
+function rangoFecha(){const m=mes(),[y,mm]=m.split('-').map(Number),fin=m+'-'+pad(new Date(y,mm,0).getDate()),f=$('#hFecha');f.min=m+'-01';f.max=fin;
+  if(!f.value||f.value.slice(0,7)!==m){const d=new Date(),hoy=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());f.value=hoy.slice(0,7)===m?hoy:m+'-01'}}
 function renderHoras(){
   const m=mes(),casa=$('#lCasa').value,hm=$('#lHm').value,tipo=$('#lTipo').value;$('#hTit').textContent='Horas de '+mesTxt(m);
   $('#itLista').textContent='Horas de '+mesTxt(m).split(' ')[0].toLowerCase();
-  $('#hFT').textContent=editH?'Editar registro':'Cargar horas en '+mesTxt(m);
-  const rs=filas(m,casa,hm).filter(r=>!tipo||r.tipo===tipo).sort((a,b)=>hmName(a.hm).localeCompare(hmName(b.hm),'es')||casaName(a.casa).localeCompare(casaName(b.casa),'es')||TIPOS.findIndex(t=>t.id===a.tipo)-TIPOS.findIndex(t=>t.id===b.tipo));
+  $('#hFT').textContent=editH?'Editar movimiento':'Cargar horas en '+mesTxt(m);rangoFecha();
+  const rs=filas(m,casa,hm).filter(r=>!tipo||r.tipo===tipo).sort((a,b)=>hmName(a.hm).localeCompare(hmName(b.hm),'es')||String(a.fecha||'').localeCompare(String(b.fecha||''))||casaName(a.casa).localeCompare(casaName(b.casa),'es')||TIPOS.findIndex(t=>t.id===a.tipo)-TIPOS.findIndex(t=>t.id===b.tipo)||num(a.creado)-num(b.creado));
   $('#copiarMes').hidden=S.horas.some(r=>r.mes===m)||!S.horas.some(r=>r.mes===mesMover(m,-1));
   let prev=null;
-  $('#hLista').innerHTML=rs.length?'<table class="stack"><thead><tr><th>Hermano Mayor</th><th class="n">Cantidad</th><th>Tipo de hora</th><th>Casa</th><th class="n">Valor</th><th class="n">Subtotal</th><th></th></tr></thead><tbody>'+rs.map(r=>{const first=r.hm!==prev;prev=r.hm;return '<tr class="'+(first?'':'cont')+'"><td class="grp">'+(first?esc(hmName(r.hm)):'')+'</td><td class="n">'+esc(cantTxt(r.cant,r.tipo))+'</td><td>'+esc(TN[r.tipo]?.n||r.tipo)+'</td><td><span class="chip" style="--c:'+casaColor(r.casa)+'">'+esc(casaName(r.casa))+'</span></td><td class="n">'+esc(money(r.val))+'</td><td class="n"><b>'+esc(money(r.sub))+'</b></td><td class="n"><button class="alt" data-edh="'+esc(r.id)+'">Editar</button> <button class="alt" data-delh="'+esc(r.id)+'">Borrar</button></td></tr>'}).join('')+'</tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td></td><td class="n">'+esc(money(rs.reduce((s,r)=>s+r.sub,0)))+'</td><td></td></tr></tfoot></table>':'<p class="mute" style="margin:0">No hay horas cargadas para '+esc(mesTxt(m))+(casa||hm||tipo?' con estos filtros':'')+'.</p>';
-  const hsum=rs.filter(r=>r.tipo!=='finde').reduce((s,r)=>s+num(r.cant),0),fsum=rs.filter(r=>r.tipo==='finde').reduce((s,r)=>s+num(r.cant),0);
-  $('#lResumen').textContent=rs.length?rs.length+(rs.length===1?' registro · ':' registros · ')+fmtN(hsum)+' h'+(fsum?' · '+fmtN(fsum)+' turnos finde':'')+' · '+money(rs.reduce((s,r)=>s+r.sub,0))+((casa||hm||tipo)?' (filtrado)':''):'';
+  $('#hLista').innerHTML=rs.length?'<table class="stack"><thead><tr><th>Hermano Mayor</th><th>Fecha</th><th class="n">Movimiento</th><th>Tipo de hora</th><th>Casa</th><th class="n">Valor</th><th class="n">Subtotal</th><th></th></tr></thead><tbody>'+rs.map(r=>{const first=r.hm!==prev;prev=r.hm;const ng=num(r.cant)<0;return '<tr class="'+(first?'':'cont')+'"><td class="grp">'+(first?esc(hmName(r.hm)):'')+'</td><td class="nowrap">'+esc(fechaTxt(r.fecha))+'</td><td class="n'+(ng?' neg':'')+'">'+esc(signo(r.cant)+' '+cantTxt(Math.abs(num(r.cant)),r.tipo))+'</td><td>'+esc(TN[r.tipo]?.n||r.tipo)+'</td><td><span class="chip" style="--c:'+casaColor(r.casa)+'">'+esc(casaName(r.casa))+'</span></td><td class="n">'+esc(money(r.val))+'</td><td class="n'+(ng?' neg':'')+'"><b>'+esc(money(r.sub))+'</b></td><td class="n"><button class="alt" data-edh="'+esc(r.id)+'">Editar</button> <button class="alt" data-delh="'+esc(r.id)+'">Borrar</button></td></tr>'}).join('')+'</tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td></td><td></td><td class="n">'+esc(money(rs.reduce((s,r)=>s+r.sub,0)))+'</td><td></td></tr></tfoot></table>':'<p class="mute" style="margin:0">No hay horas cargadas para '+esc(mesTxt(m))+(casa||hm||tipo?' con estos filtros':'')+'.</p>';
+  const hsum=rs.filter(r=>!esTurno(r.tipo)).reduce((s,r)=>s+num(r.cant),0),fsum=rs.filter(r=>esTurno(r.tipo)).reduce((s,r)=>s+num(r.cant),0);
+  $('#lResumen').textContent=rs.length?rs.length+(rs.length===1?' movimiento · ':' movimientos · ')+'saldo '+fmtN(hsum)+' h'+(fsum?' · '+fmtN(fsum)+' turnos finde':'')+' · '+money(rs.reduce((s,r)=>s+r.sub,0))+((casa||hm||tipo)?' (filtrado)':''):'';
   $('#lLimpiar').hidden=!(casa||hm||tipo);
   actualizarForm();
 }
-function resetH(){editH=null;$('#hCant').value='';$('#hGo').textContent='Agregar';$('#hCancel').hidden=true;renderHoras()}
+function resetH(){editH=null;$('#hCant').value='';$('#hOp').value='1';$('#hCancel').hidden=true;renderHoras()}
 $('#hCancel').onclick=resetH;
-$('#hF').addEventListener('submit',async e=>{e.preventDefault();const m=mes();let hm=$('#hHm').value;const tipo=$('#hTipo').value,casa=$('#hCasa').value,cant=num($('#hCant').value);
+$('#hF').addEventListener('submit',async e=>{e.preventDefault();const m=mes();let hm=$('#hHm').value;const tipo=$('#hTipo').value,casa=$('#hCasa').value,q=num($('#hCant').value),sg=Number($('#hOp').value)<0?-1:1,fecha=$('#hFecha').value;
   if(!casa){toast('Primero cargá una casa en la pestaña Casas.');return}
-  if(!(cant>0)){toast('Poné una cantidad mayor que cero.');return}
+  if(!(q>0)){toast('Poné una cantidad mayor que cero.');return}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)||fecha.slice(0,7)!==m){toast('Elegí una fecha dentro de '+mesTxt(m)+'.');return}
+  const cant=sg*q;
+  if(hm!=='__nuevo'&&sg<0){const s=saldo(m,hm,casa,tipo,editH);if(s+cant<0){toast('No se puede restar '+cantTxt(q,tipo)+': '+hmName(hm)+' tiene '+cantTxt(s,tipo)+' de '+(TN[tipo]?.n||tipo)+' en '+casaName(casa)+' este mes.');return}}
+  if(hm==='__nuevo'&&sg<0){toast('A un Hermano Mayor nuevo no se le pueden restar horas.');return}
   if(hm==='__nuevo'){const n=$('#hNuevo').value.trim();if(!n){toast('Escribí el nombre del nuevo Hermano Mayor.');return}
     const ex=S.hm.find(o=>o.nombre.trim().toLowerCase()===n.toLowerCase());
     if(ex)hm=ex.id;else{let id='hm-'+slug(n);if(S.hm.some(o=>o.id===id))id+='-'+Math.random().toString(36).slice(2,6);if(!(await w(()=>db.doc('operadores/'+id).set({nombre:n,telefono:''}))))return;hm=id;$('#hNuevo').value=''}}
-  const id=regId(m,hm,casa,tipo),existe=S.horas.find(r=>r.id===id&&r.id!==editH);
-  const ok=await w(async()=>{if(editH&&editH!==id)await db.doc('horas/'+editH).delete();await db.doc('horas/'+id).set({mes:m,hm,casa,tipo,cant})},existe?'Ya había un registro igual: se actualizó la cantidad':editH?'Registro actualizado':'Horas cargadas');
+  const prevR=editH?S.horas.find(r=>r.id===editH):null,data={mes:m,fecha,hm,casa,tipo,cant,creado:prevR?.creado||Date.now()};
+  const ok=await w(()=>editH?db.doc('horas/'+editH).set(data):db.collection('horas').doc().set(data),editH?'Movimiento actualizado':(q===1?(sg<0?'Se restó ':'Se sumó '):(sg<0?'Se restaron ':'Se sumaron '))+cantTxt(q,tipo)+' a '+hmName(hm)+' · total en el mes: '+cantTxt(saldo(m,hm,casa,tipo,editH)+cant,tipo));
   if(ok){const eraEd=!!editH;$('#hHm').value=hm;resetH();if(eraEd)setHtab('lista');else $('#hCant').focus()}});
-$('#copiarMes').addEventListener('click',async()=>{const m=mes(),p=mesMover(m,-1),rs=S.horas.filter(r=>r.mes===p);if(!rs.length)return;
-  const ok=await w(async()=>{for(const r of rs)await db.doc('horas/'+regId(m,r.hm,r.casa,r.tipo)).set({mes:m,hm:r.hm,casa:r.casa,tipo:r.tipo,cant:num(r.cant)})},rs.length+' registros copiados de '+mesTxt(p)+'. Ajustá las cantidades que cambien.');if(ok)setHtab('lista')});
+$('#copiarMes').addEventListener('click',async()=>{const m=mes(),p=mesMover(m,-1),g=new Map();
+  for(const r of S.horas.filter(r=>r.mes===p)){const k=r.hm+'|'+r.casa+'|'+r.tipo;g.set(k,(g.get(k)||0)+num(r.cant))}
+  const netos=[...g].filter(([,c])=>c>0);if(!netos.length){toast(mesTxt(p)+' no tiene saldos para copiar.');return}
+  const ok=await w(async()=>{let i=0;for(const [k,c] of netos){const [hm,casa,tipo]=k.split('|');await db.collection('horas').doc().set({mes:m,fecha:m+'-01',hm,casa,tipo,cant:c,creado:Date.now()+(i++)})}},netos.length+' saldos copiados de '+mesTxt(p)+'. Ajustá lo que cambie sumando o restando.');if(ok)setHtab('lista')});
 
 /* ---------- valores ---------- */
 $('#vCampos').innerHTML=TIPOS.map(t=>'<div><label for="v_'+t.id+'">'+t.n+(t.u==='turno'?' (por turno)':' (por hora)')+'</label><input id="v_'+t.id+'" type="number" min="0" step="any" inputmode="decimal"></div>').join('');
@@ -471,7 +493,7 @@ $('#pF').addEventListener('submit',async e=>{e.preventDefault();const n=$('#pNom
 
 /* ---------- casas ---------- */
 function renderCasas(){const m=mes();
-  $('#cLista').innerHTML=S.casas.length?'<table class="stack"><thead><tr><th>Casa</th><th class="n">Horas en '+esc(mesTxt(m))+'</th><th class="n">Total del mes</th><th></th></tr></thead><tbody>'+S.casas.slice().sort(byName).map(c=>{const rs=filas(m,c.id,'');return '<tr><td><b><span class="dot" style="--c:'+casaColor(c.id)+'"></span>'+esc(c.nombre)+'</b></td><td class="n">'+esc(fmtN(rs.filter(r=>r.tipo!=='finde').reduce((s,r)=>s+num(r.cant),0)))+' h</td><td class="n">'+esc(money(rs.reduce((s,r)=>s+r.sub,0)))+'</td><td class="n"><button class="alt" data-edc="'+esc(c.id)+'">Renombrar</button> <button class="alt" data-delc="'+esc(c.id)+'">Borrar</button></td></tr>'}).join('')+'</tbody></table>':'<p class="mute" style="margin:0">Todavía no hay casas.</p>'}
+  $('#cLista').innerHTML=S.casas.length?'<table class="stack"><thead><tr><th>Casa</th><th class="n">Horas en '+esc(mesTxt(m))+'</th><th class="n">Total del mes</th><th></th></tr></thead><tbody>'+S.casas.slice().sort(byName).map(c=>{const rs=filas(m,c.id,'');return '<tr><td><b><span class="dot" style="--c:'+casaColor(c.id)+'"></span>'+esc(c.nombre)+'</b></td><td class="n">'+esc(fmtN(rs.filter(r=>!esTurno(r.tipo)).reduce((s,r)=>s+num(r.cant),0)))+' h</td><td class="n">'+esc(money(rs.reduce((s,r)=>s+r.sub,0)))+'</td><td class="n"><button class="alt" data-edc="'+esc(c.id)+'">Renombrar</button> <button class="alt" data-delc="'+esc(c.id)+'">Borrar</button></td></tr>'}).join('')+'</tbody></table>':'<p class="mute" style="margin:0">Todavía no hay casas.</p>'}
 const resetC=()=>{editC=null;$('#cNom').value='';$('#cFT').textContent='Agregar casa';$('#cCancel').hidden=true};
 $('#cCancel').onclick=resetC;
 $('#cF').addEventListener('submit',async e=>{e.preventDefault();const n=$('#cNom').value.trim();if(!n){toast('Falta el nombre.');return}
@@ -480,8 +502,8 @@ $('#cF').addEventListener('submit',async e=>{e.preventDefault();const n=$('#cNom
 
 /* ---------- botones de las listas ---------- */
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
-  if(t.dataset.edh){const r=S.horas.find(x=>x.id===t.dataset.edh);if(!r)return;editH=r.id;$('#hHm').value=r.hm;$('#hTipo').value=r.tipo;$('#hCasa').value=r.casa;$('#hCant').value=r.cant;$('#hGo').textContent='Guardar cambios';$('#hCancel').hidden=false;setHtab('carga');$('#hF').scrollIntoView({behavior:'smooth',block:'start'});return}
-  if(t.dataset.delh){confirm2(t,()=>w(()=>db.doc('horas/'+t.dataset.delh).delete(),'Registro borrado'));return}
+  if(t.dataset.edh){const r=S.horas.find(x=>x.id===t.dataset.edh);if(!r)return;editH=r.id;$('#hHm').value=r.hm;$('#hTipo').value=r.tipo;$('#hCasa').value=r.casa;$('#hCant').value=Math.abs(num(r.cant));$('#hOp').value=num(r.cant)<0?'-1':'1';$('#hFecha').value=r.fecha||(r.mes+'-01');$('#hCancel').hidden=false;setHtab('carga');$('#hF').scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(t.dataset.delh){confirm2(t,()=>w(()=>db.doc('horas/'+t.dataset.delh).delete(),'Movimiento borrado'));return}
   if(t.dataset.edp){const o=S.hm.find(x=>x.id===t.dataset.edp);if(!o)return;editP=o.id;$('#pNom').value=o.nombre||'';$('#pTel').value=o.telefono||'';$('#pFT').textContent='Editar Hermano Mayor';$('#pCancel').hidden=false;$('#pNom').focus();return}
   if(t.dataset.delp){const id=t.dataset.delp;if(S.horas.some(r=>r.hm===id)){toast('Tiene horas cargadas. Borrá primero sus registros en "Horas del mes".');return}confirm2(t,()=>w(()=>db.doc('operadores/'+id).delete(),'Hermano Mayor borrado'));return}
   if(t.dataset.edc){const c=S.casas.find(x=>x.id===t.dataset.edc);if(!c)return;editC=c.id;$('#cNom').value=c.nombre;$('#cFT').textContent='Renombrar casa';$('#cCancel').hidden=false;$('#cNom').focus();return}
