@@ -102,6 +102,8 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .chip{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ink);white-space:nowrap}
 .note{font-size:14px;padding:10px 14px;border-radius:10px;background:light-dark(#eaf3fc,#14263a)}
 td.grp{font-weight:700}td.neg,td.neg b{color:var(--redk)}
+#hLista tbody tr:has(+ tr.cont) td{border-bottom:0}#hLista tbody tr:has(+ tr.cont) td{padding-bottom:4px}#hLista tbody tr.cont td{padding-top:4px}
+@media(max-width:600px){#hLista .stack tbody tr:has(+ tr.cont){border-bottom:0;padding-bottom:4px}#hLista .stack tbody tr.cont{padding-top:4px}}
 .hres{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
 .hres h3{font-size:19px}.hres table{font-size:15px}@media(min-width:601px){.hres th,.hres td{padding:7px 8px}}
 .hres tr.sel td{background:color-mix(in srgb,var(--pri) 10%,transparent);font-weight:600}
