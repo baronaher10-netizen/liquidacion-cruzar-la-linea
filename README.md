@@ -49,6 +49,8 @@ Entrá a la app con tu usuario → **Ajustes → Copia de seguridad → Importar
 | Reporte para pagar | **Panel → Liquidación → Generar Excel** |
 | Cambiar mi contraseña | **Ajustes** |
 | Me olvidé la contraseña | En la pantalla de ingreso: *Olvidé mi contraseña* (llega un correo) |
+| Cerrar el mes | **Panel → Liquidación → Liquidación vigente → Cerrar liquidación** (queda fija y se pasa al mes siguiente) |
+| Ver un mes ya cerrado | **Panel → Liquidación → Liquidación cerrada** (buscar por mes) |
 | Copia de seguridad | **Ajustes → Descargar copia** (recomendado una vez por mes) |
 
 ## Archivos

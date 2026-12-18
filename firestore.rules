@@ -22,6 +22,7 @@ service cloud.firestore {
     match /horas/{id}      { allow read, write: if esCoordinador(); }
     match /valores/{id}    { allow read, write: if esCoordinador(); }
     match /ajustes/{id}    { allow read, write: if esCoordinador(); }
+    match /cierres/{id}    { allow read, write: if esCoordinador(); }
 
     // Todo lo demás, cerrado.
     match /{document=**} { allow read, write: if false; }

@@ -101,7 +101,8 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
 .chip{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ink);white-space:nowrap}
 .note{font-size:14px;padding:10px 14px;border-radius:10px;background:light-dark(#eaf3fc,#14263a)}
-td.grp{font-weight:700}td.neg,td.neg b{color:var(--redk)}
+td.grp{font-weight:700}
+button.cerrar{background:var(--ink);color:var(--bg)}.lock{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;background:light-dark(#fff1e0,#3a2a10);color:light-dark(#8a4b00,#ffc477)}td.neg,td.neg b{color:var(--redk)}
 #hLista tbody tr:has(+ tr.cont) td{border-bottom:0}#hLista tbody tr:has(+ tr.cont) td{padding-bottom:4px}#hLista tbody tr.cont td{padding-top:4px}
 @media(max-width:600px){#hLista .stack tbody tr:has(+ tr.cont){border-bottom:0;padding-bottom:4px}#hLista .stack tbody tr.cont{padding-top:4px}}
 .hres{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
@@ -144,9 +145,23 @@ td.grp{font-weight:700}td.neg,td.neg b{color:var(--redk)}
         <div class="row" style="justify-content:space-between;align-items:center"><h3 style="flex:1 1 220px">Total a pagar por Hermano Mayor</h3><div id="legend" class="legend" style="flex:0 1 auto"></div></div>
         <div id="bars" class="bars"></div>
       </div>
-      <div class="card" id="ptLiq" role="tabpanel" hidden>
-        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h3 style="flex:1 1 220px">Liquidación</h3><button id="genXlsx" style="flex:0 0 auto">Generar Excel</button></div>
+      <div class="card grid" id="ptLiq" role="tabpanel" hidden>
+        <div class="itabs" role="tablist" aria-label="Liquidación">
+          <button type="button" role="tab" data-lq="v" aria-selected="true" aria-controls="lqV">Liquidación vigente</button>
+          <button type="button" role="tab" data-lq="c" aria-selected="false" aria-controls="lqC">Liquidación cerrada</button>
+        </div>
+        <div id="lqV" class="grid" role="tabpanel">
+        <div class="row" style="justify-content:space-between;align-items:center"><h3 style="flex:1 1 220px" id="lqVT">Liquidación</h3><button id="cerrarLiq" class="cerrar" style="flex:0 0 auto" hidden>Cerrar liquidación</button><button id="genXlsx" style="flex:0 0 auto">Generar Excel</button></div>
+        <p id="lqVNota" class="note" style="margin:0" hidden></p>
         <div class="scroll" id="tabla"></div>
+        </div>
+        <div id="lqC" class="grid" role="tabpanel" hidden>
+          <div class="row">
+            <div style="flex:1 1 220px"><label for="lcBuscar">Buscar por mes de liquidación</label><input type="month" id="lcBuscar"></div>
+            <div style="flex:2 1 260px"><label for="lcSel">Liquidaciones cerradas</label><select id="lcSel"></select></div>
+          </div>
+          <div id="lcBody" class="grid"></div>
+        </div>
       </div>
       <div class="card" id="ptCasa" role="tabpanel" hidden><h3 style="margin-bottom:8px">Por casa</h3><div class="scroll" id="tablaCasa"></div></div>
     </div>
@@ -156,6 +171,7 @@ td.grp{font-weight:700}td.neg,td.neg b{color:var(--redk)}
         <button type="button" role="tab" id="itCarga" aria-selected="true" aria-controls="hF">Cargar horas</button>
         <button type="button" role="tab" id="itLista" aria-selected="false" aria-controls="hListaW">Horas de diciembre</button>
       </div>
+      <p id="hCerrado" class="note" style="margin:0" hidden></p>
       <form id="hF" class="card grid" role="tabpanel" novalidate>
         <h2 id="hFT">Cargar horas</h2>
         <div class="row">
@@ -187,7 +203,7 @@ td.grp{font-weight:700}td.neg,td.neg b{color:var(--redk)}
       <h2 id="vTit">Valores del mes</h2>
       <p id="vNota" class="note" style="margin:0" hidden></p>
       <div class="row" id="vCampos"></div>
-      <button type="submit" style="justify-self:start">Guardar valores</button>
+      <button type="submit" id="vGo" style="justify-self:start">Guardar valores</button>
     </form>
 
     <div id="tHm" class="grid" hidden>
@@ -253,7 +269,7 @@ const TN=Object.fromEntries(TIPOS.map(t=>[t.id,t]));
 const fechaTxt=f=>f?f.split('-').reverse().join('/'):'Carga inicial';
 const signo=n=>num(n)<0?'−':'+';
 const COLORES=['var(--pri)','var(--green)','light-dark(#e08a00,#ffb547)','light-dark(#7a4fc0,#b493f0)','light-dark(#c0392b,#ff8a7a)','light-dark(#5b616b,#a3aab5)'];
-const S={hm:[],casas:[],horas:[],valores:{},acc:null,aj:{nombreCasa:'Cruzar la Línea',moneda:'$'}};
+const S={hm:[],casas:[],horas:[],valores:{},cierres:{},acc:null,aj:{nombreCasa:'Cruzar la Línea',moneda:'$'}};
 let db=null,fs=null,auth=null,estado='cargando',tab='panel',htab='carga',editH=null,editP=null,editC=null,subs=[];
 
 /* ---------- utilidades ---------- */
@@ -266,11 +282,16 @@ const fmtN=n=>(Math.round(n*10)/10).toLocaleString('es-AR');
 const money=n=>(Math.round(n)<0?'− ':'')+(S.aj.moneda||'$')+' '+Math.abs(Math.round(n)).toLocaleString('es-AR');
 const cantTxt=(q,t)=>fmtN(q)+' '+(esTurno(t)?(Math.abs(num(q))===1?'turno':'turnos'):'h');
 const slug=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'x';
-const hmName=id=>(S.hm.find(o=>o.id===id)||{}).nombre||'(Hermano Mayor eliminado)';
-const casaName=id=>(S.casas.find(o=>o.id===id)||{}).nombre||'(casa eliminada)';
+let OVR=null; // nombres guardados en una liquidación cerrada
+const hmName=id=>(OVR&&OVR.hm[id])||(S.hm.find(o=>o.id===id)||{}).nombre||'(Hermano Mayor eliminado)';
+const casaName=id=>(OVR&&OVR.casa[id])||(S.casas.find(o=>o.id===id)||{}).nombre||'(casa eliminada)';
+const cerrado=m=>!!S.cierres[m];
+const vigente=()=>{const ks=Object.keys(S.cierres).sort();return ks.length?mesMover(ks[ks.length-1],1):mesHoy()};
+const mesTermino=m=>mesHoy()>m;
+const fhTxt=ms=>new Date(ms).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const casaColor=id=>{const i=S.casas.slice().sort(byName).findIndex(c=>c.id===id);return COLORES[(i<0?COLORES.length-1:i)%COLORES.length]};
 const byName=(a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es');
-function valoresDe(mes){if(S.valores[mes])return {v:S.valores[mes],de:mes};const prev=Object.keys(S.valores).sort().filter(k=>k<mes).pop();return prev?{v:S.valores[prev],de:prev}:{v:{},de:null}}
+function valoresDe(mes){if(S.cierres[mes]&&S.cierres[mes].valores)return {v:S.cierres[mes].valores,de:mes};if(S.valores[mes])return {v:S.valores[mes],de:mes};const prev=Object.keys(S.valores).sort().filter(k=>k<mes).pop();return prev?{v:S.valores[prev],de:prev}:{v:{},de:null}}
 
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
 function status(t){$('#status').textContent=t||'';$('#status').hidden=!t}
@@ -305,7 +326,7 @@ function render(){
   opts($('#fCasa'),casas,'Todas las casas');opts($('#fHm'),hm,'Todos');opts($('#lCasa'),casas,'Todas');opts($('#lHm'),hm,'Todos');opts($('#hCasa'),casas);
   const hv=$('#hHm').value;$('#hHm').innerHTML=hm.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.nombre)+'</option>').join('')+'<option value="__nuevo">+ Nuevo Hermano Mayor…</option>';if([...$('#hHm').options].some(o=>o.value===hv))$('#hHm').value=hv;
   $('#hNuevoW').hidden=$('#hHm').value!=='__nuevo';
-  if(tab==='panel')renderPanel();if(tab==='horas')renderHoras();if(tab==='valores')renderValores();if(tab==='hm')renderHm();if(tab==='casas')renderCasas();
+  if(tab==='panel'){renderPanel();if(!$('#lqC').hidden)renderCerradas()}if(tab==='horas')renderHoras();if(tab==='valores')renderValores();if(tab==='hm')renderHm();if(tab==='casas')renderCasas();
   if(tab==='aj'&&!document.activeElement?.closest('#ajF')){$('#ajN').value=S.aj.nombreCasa||'';$('#ajM').value=S.aj.moneda||'$'}
 }
 
@@ -313,8 +334,15 @@ function render(){
 function filas(m,casa,hm){const {v}=valoresDe(m);return S.horas.filter(r=>r.mes===m&&(!casa||r.casa===casa)&&(!hm||r.hm===hm)).map(r=>({...r,val:num(v[r.tipo]),sub:Math.round(num(r.cant)*num(v[r.tipo]))}))}
 function agrupar(rs,key){const g=new Map();for(const r of rs){const k=r[key];if(!g.has(k))g.set(k,{id:k,cant:{},sub:{},casa:{},tot:0});const a=g.get(k);a.cant[r.tipo]=(a.cant[r.tipo]||0)+num(r.cant);a.sub[r.tipo]=(a.sub[r.tipo]||0)+r.sub;a.casa[r.casa]=(a.casa[r.casa]||0)+r.sub;a.tot+=r.sub}return [...g.values()]}
 
+function setLq(t){for(const b of document.querySelectorAll('[data-lq]'))b.setAttribute('aria-selected',b.dataset.lq===t);$('#lqV').hidden=t!=='v';$('#lqC').hidden=t!=='c';if(t==='c')renderCerradas()}
+for(const b of document.querySelectorAll('[data-lq]'))b.addEventListener('click',()=>setLq(b.dataset.lq));
 function renderPanel(){
-  const m=mes(),casa=$('#fCasa').value,hm=$('#fHm').value,vd=valoresDe(m);
+  const m=mes(),casa=$('#fCasa').value,hm=$('#fHm').value,vd=valoresDe(m),vg=vigente(),cz=cerrado(m);
+  $('#lqVT').textContent=(cz?'Liquidación cerrada de ':'Liquidación de ')+mesTxt(m);
+  const cb=$('#cerrarLiq');cb.hidden=cz||m!==vg;if(!cb.dataset.c)cb.textContent='Cerrar liquidación de '+mesTxt(m).split(' ')[0].toLowerCase();
+  const nota=cz?'Esta liquidación está cerrada desde el '+fhTxt(S.cierres[m].cerrado)+'. No se puede modificar; la encontrás también en "Liquidación cerrada".'
+    :m<vg?'':m>vg?'Todavía no se puede cerrar: primero hay que cerrar la liquidación de '+mesTxt(vg)+'.':mesTermino(m)?mesTxt(m)+' ya terminó: revisá las horas y cerrá la liquidación para pasar al mes siguiente.':'Liquidación en curso: se cierra al terminar el mes.';
+  $('#lqVNota').hidden=!nota;$('#lqVNota').textContent=nota;
   $('#pTitulo').textContent=mesTxt(m)+(casa?' · '+casaName(casa):'')+(hm?' · '+hmName(hm):'');
   $('#pNota').hidden=vd.de===m;$('#pNota').textContent=vd.de?'Este mes no tiene valores propios: se usan los de '+mesTxt(vd.de)+'. Podés cargarlos en la pestaña Valores.':'Este mes no tiene valores cargados y no hay meses anteriores con valores: los importes dan $ 0. Cargalos en la pestaña Valores.';
   const rs=filas(m,casa,hm),porHm=agrupar(rs,'hm').sort((a,b)=>b.tot-a.tot),porCasa=agrupar(rs,'casa');
@@ -339,10 +367,12 @@ function renderPanel(){
 /* ---------- Excel ---------- */
 function bajar(nombre,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=nombre;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 function cargarExcelJS(){if(window.ExcelJS)return Promise.resolve();return new Promise((ok,mal)=>{const s=document.createElement('script');s.src='exceljs.min.js';s.onload=ok;s.onerror=()=>mal(new Error('lib'));document.head.append(s)})}
-async function construirExcel(){
+async function construirExcel(o={}){
   await cargarExcelJS();
-  const m=mes(),casaF=$('#fCasa').value,hmF=$('#fHm').value,vd=valoresDe(m),v=vd.v,org=S.aj.nombreCasa||'Cruzar la Línea';
-  const rs=filas(m,casaF,hmF).sort((a,b)=>hmName(a.hm).localeCompare(hmName(b.hm),'es')||String(a.fecha||'').localeCompare(String(b.fecha||''))||casaName(a.casa).localeCompare(casaName(b.casa),'es')||TIPOS.findIndex(t=>t.id===a.tipo)-TIPOS.findIndex(t=>t.id===b.tipo)||num(a.creado)-num(b.creado));
+  OVR=o.nombres||null;
+  try{
+  const m=o.m||mes(),casaF=o.m?'':$('#fCasa').value,hmF=o.m?'':$('#fHm').value,vd=o.vd||valoresDe(m),v=vd.v,org=S.aj.nombreCasa||'Cruzar la Línea';
+  const rs=(o.rs||filas(m,casaF,hmF)).slice().sort((a,b)=>hmName(a.hm).localeCompare(hmName(b.hm),'es')||String(a.fecha||'').localeCompare(String(b.fecha||''))||casaName(a.casa).localeCompare(casaName(b.casa),'es')||TIPOS.findIndex(t=>t.id===a.tipo)-TIPOS.findIndex(t=>t.id===b.tipo)||num(a.creado)-num(b.creado));
   const AZUL='FF0A62B0',CLARO='FFEAF3FC',VERDE='FFE3F8F3',GRIS='FF5B616B',ROJO='FFC0392B',MON='"$" #,##0;[Red]-"$" #,##0',BORDE={top:{style:'thin',color:{argb:'FFD5DAE1'}},bottom:{style:'thin',color:{argb:'FFD5DAE1'}},left:{style:'thin',color:{argb:'FFD5DAE1'}},right:{style:'thin',color:{argb:'FFD5DAE1'}}};
   const fmtQ=q=>Number.isInteger(num(q))?'#,##0;[Red]-#,##0':'#,##0.0;[Red]-#,##0.0';
   const L=n=>{let s='';while(n>0){const r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s};
@@ -353,7 +383,8 @@ async function construirExcel(){
   const encabezado=(ws,titulo,cols)=>{
     ws.mergeCells(1,1,1,cols);const t=ws.getCell(1,1);t.value=org+' · '+titulo;t.font={bold:true,size:16,color:{argb:'FFFFFFFF'}};t.fill=solido(AZUL);t.alignment={vertical:'middle'};ws.getRow(1).height=30;
     [['Período',mesTxt(m)],['Filtros',filtro],['Generado',gen]].forEach(([k,x],i)=>{const r=ws.getRow(2+i);r.getCell(1).value=k;r.getCell(1).font={bold:true,color:{argb:GRIS}};r.getCell(2).value=x});
-    if(vd.de!==m){const r=ws.getRow(5);r.getCell(1).value='Aviso';r.getCell(1).font={bold:true,color:{argb:ROJO}};r.getCell(2).value=vd.de?'Este mes no tiene valores propios: se usaron los de '+mesTxt(vd.de)+'.':'No hay valores cargados: los importes dan $ 0.'}
+    if(o.cerradoEl){const r=ws.getRow(5);r.getCell(1).value='Estado';r.getCell(1).font={bold:true,color:{argb:GRIS}};r.getCell(2).value='Liquidación cerrada el '+fhTxt(o.cerradoEl)}
+    else if(vd.de!==m){const r=ws.getRow(5);r.getCell(1).value='Aviso';r.getCell(1).font={bold:true,color:{argb:ROJO}};r.getCell(2).value=vd.de?'Este mes no tiene valores propios: se usaron los de '+mesTxt(vd.de)+'.':'No hay valores cargados: los importes dan $ 0.'}
   };
   const cabecera=(ws,fila,textos)=>{const r=ws.getRow(fila);textos.forEach((x,i)=>{const c=r.getCell(i+1);c.value=x;c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill=solido(AZUL);c.border=BORDE;c.alignment={vertical:'middle',horizontal:i===0?'left':'center',wrapText:true}});r.height=32};
   const totalFila=(ws,fila,n)=>{for(let i=1;i<=n;i++){const c=ws.getCell(fila,i);c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill=solido(AZUL);c.border=BORDE}};
@@ -429,13 +460,54 @@ async function construirExcel(){
     for(let i=1;i<=cT;i++){const c=r.getCell(i);c.font={bold:true};c.fill=solido(VERDE);c.border=BORDE}f+=2;
   }
   if(!porCasa.length)wc.getCell(f,1).value='Sin horas cargadas para este período.';
-  const nombre='liquidacion-'+m+(casaF?'-'+slug(casaName(casaF)):'')+(hmF?'-'+slug(hmName(hmF)):'')+'.xlsx';
+  const nombre='liquidacion-'+m+(o.cerradoEl?'-cerrada':'')+(casaF?'-'+slug(casaName(casaF)):'')+(hmF?'-'+slug(hmName(hmF)):'')+'.xlsx';
   return {nombre,buf:await wb.xlsx.writeBuffer()};
+  }finally{OVR=null}
 }
-$('#genXlsx').addEventListener('click',async()=>{const b=$('#genXlsx'),t=b.textContent;b.disabled=true;b.textContent='Generando…';
-  try{const {nombre,buf}=await construirExcel();bajar(nombre,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));toast('Excel generado: '+nombre)}
+async function excelDesde(b,opc){const t=b.textContent;b.disabled=true;b.textContent='Generando…';
+  try{const {nombre,buf}=await construirExcel(opc);bajar(nombre,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));toast('Excel generado: '+nombre)}
   catch(e){const c=e&&e.code;if(c==='declined'){}else if(e&&e.message==='lib')toast('No se pudo cargar el generador de Excel. Revisá la conexión.');else if(c==='rate_limited')toast('Ya hay una descarga esperando confirmación.');else if(c==='host_unavailable')toast('Esta app no puede guardar archivos acá: abrila en un navegador o en la computadora.');else toast('No se pudo generar el Excel.')}
-  finally{b.disabled=false;b.textContent=t}});
+  finally{b.disabled=false;b.textContent=t}}
+$('#genXlsx').addEventListener('click',()=>excelDesde($('#genXlsx')));
+
+/* ---------- cierre de liquidación ---------- */
+$('#cerrarLiq').addEventListener('click',()=>{const m=mes();if(cerrado(m)||m!==vigente())return;const b=$('#cerrarLiq');
+  if(!b.dataset.c){b.dataset.c='1';b.textContent=mesTermino(m)?'¿Seguro? Tocá de nuevo para cerrar':mesTxt(m).split(' ')[0]+' no terminó. ¿Cerrar igual?';setTimeout(()=>{if(b.isConnected&&b.dataset.c){delete b.dataset.c;render()}},4000);return}
+  delete b.dataset.c;cerrarMes(m)});
+async function cerrarMes(m){
+  const vd=valoresDe(m),v={};for(const t of TIPOS)v[t.id]=num(vd.v[t.id]);
+  const rs=filas(m,'',''),nombres={hm:{},casa:{}};for(const r of rs){nombres.hm[r.hm]=hmName(r.hm);nombres.casa[r.casa]=casaName(r.casa)}
+  const snap={mes:m,cerrado:Date.now(),valores:v,nombres,total:rs.reduce((s,r)=>s+r.sub,0),
+    filas:rs.map(r=>({hm:r.hm,casa:r.casa,tipo:r.tipo,cant:num(r.cant),fecha:r.fecha||null,val:r.val,sub:r.sub}))};
+  const ok=await w(async()=>{if(!S.valores[m])await db.doc('valores/'+m).set(v);await db.doc('cierres/'+m).set(snap)},'Liquidación de '+mesTxt(m)+' cerrada ('+money(snap.total)+'). Ahora se cargan las horas de '+mesTxt(mesMover(m,1))+'.');
+  if(ok){$('#fMes').value=mesMover(m,1);render()}
+}
+function renderCerradas(){
+  const ks=Object.keys(S.cierres).sort().reverse(),sel=$('#lcSel'),bus=$('#lcBuscar').value;
+  const lista=bus?ks.filter(k=>k===bus):ks;const v=sel.value;
+  sel.innerHTML=lista.length?lista.map(k=>'<option value="'+esc(k)+'">'+esc(mesTxt(k))+' · '+esc(money(S.cierres[k].total))+'</option>').join(''):'<option value="">'+(bus?'No hay liquidación cerrada de '+esc(mesTxt(bus)):'Todavía no hay liquidaciones cerradas')+'</option>';
+  if(lista.includes(v))sel.value=v;
+  const k=sel.value,c=S.cierres[k],body=$('#lcBody');
+  if(!c){body.innerHTML='<p class="mute" style="margin:0">'+(bus?'No hay una liquidación cerrada para '+esc(mesTxt(bus))+'.':'Cuando cierres un mes, su liquidación queda guardada acá.')+'</p>';return}
+  OVR=c.nombres;
+  try{
+    const rs=(c.filas||[]).map(r=>({...r,mes:k})),porHm=agrupar(rs,'hm').sort((a,b)=>hmName(a.id).localeCompare(hmName(b.id),'es')),porCasa=agrupar(rs,'casa').sort((a,b)=>casaName(a.id).localeCompare(casaName(b.id),'es'));
+    const th=TIPOS.map(t=>'<th class="n">'+esc(t.c)+'</th>').join(''),celdas=a=>TIPOS.map(t=>'<td class="n">'+(a.cant[t.id]?esc(fmtN(a.cant[t.id]))+'<br><span class="small mute">'+esc(money(a.sub[t.id]))+'</span>':'<span class="mute">—</span>')+'</td>').join('');
+    const T={cant:{},sub:{}};for(const r of rs){T.cant[r.tipo]=(T.cant[r.tipo]||0)+num(r.cant);T.sub[r.tipo]=(T.sub[r.tipo]||0)+r.sub}
+    const pie='<tfoot><tr><td>Total</td>'+TIPOS.map(t=>'<td class="n">'+esc(fmtN(T.cant[t.id]||0))+'<br><span class="small">'+esc(money(T.sub[t.id]||0))+'</span></td>').join('')+'<td class="n">'+esc(money(c.total))+'</td></tr></tfoot>';
+    body.innerHTML='<div class="row" style="justify-content:space-between;align-items:center"><div style="flex:2 1 260px"><h3>'+esc(mesTxt(k))+' <span class="lock">Cerrada</span></h3><p class="small mute" style="margin:4px 0 0">Cerrada el '+esc(fhTxt(c.cerrado))+' · Valores: '+TIPOS.map(t=>esc(t.c+' '+money(c.valores?.[t.id]||0))).join(' · ')+'</p></div>'
+      +'<div class="kpi big" style="flex:0 1 240px"><span class="small mute">Total de la liquidación</span><b>'+esc(money(c.total))+'</b></div></div>'
+      +'<div class="row"><button id="lcXlsx" style="flex:0 0 auto">Generar Excel</button><button class="alt" id="lcReabrir" style="flex:0 0 auto">Reabrir liquidación</button></div>'
+      +'<div class="scroll">'+(porHm.length?'<table class="stack"><thead><tr><th>Hermano Mayor</th>'+th+'<th class="n">Total</th></tr></thead><tbody>'+porHm.map(a=>'<tr><td><b>'+esc(hmName(a.id))+'</b><br>'+Object.keys(a.casa).map(cs=>'<span class="chip" style="--c:'+casaColor(cs)+'">'+esc(casaName(cs))+' '+esc(money(a.casa[cs]))+'</span>').join(' ')+'</td>'+celdas(a)+'<td class="n"><b>'+esc(money(a.tot))+'</b></td></tr>').join('')+'</tbody>'+pie+'</table>':'<p class="mute">Ese mes se cerró sin horas cargadas.</p>')+'</div>'
+      +(porCasa.length?'<h3>Por casa</h3><div class="scroll"><table class="stack"><thead><tr><th>Casa</th>'+th+'<th class="n">Total</th></tr></thead><tbody>'+porCasa.map(a=>'<tr><td><b><span class="dot" style="--c:'+casaColor(a.id)+'"></span>'+esc(casaName(a.id))+'</b></td>'+celdas(a)+'<td class="n"><b>'+esc(money(a.tot))+'</b></td></tr>').join('')+'</tbody>'+pie+'</table></div>':'');
+  }finally{OVR=null}
+  $('#lcXlsx').onclick=()=>excelDesde($('#lcXlsx'),{m:k,rs:(c.filas||[]).map(r=>({...r,mes:k})),vd:{v:c.valores||{},de:k},nombres:c.nombres,cerradoEl:c.cerrado});
+  $('#lcReabrir').onclick=e=>{const b=e.currentTarget,ult=Object.keys(S.cierres).sort().pop();
+    if(k!==ult){toast('Solo se puede reabrir la última liquidación cerrada ('+mesTxt(ult)+').');return}
+    if(!b.dataset.c){b.dataset.c='1';b.textContent='¿Seguro? Tocá de nuevo para reabrir';setTimeout(()=>{if(b.isConnected){delete b.dataset.c;b.textContent='Reabrir liquidación'}},4000);return}
+    w(()=>db.doc('cierres/'+k).delete(),'Liquidación de '+mesTxt(k)+' reabierta: se puede volver a modificar').then(ok=>{if(ok){$('#fMes').value=k;setLq('v');render()}})};
+}
+$('#lcSel').addEventListener('change',renderCerradas);$('#lcBuscar').addEventListener('input',renderCerradas);
 
 /* ---------- horas del mes ---------- */
 $('#hTipo').innerHTML=TIPOS.map(t=>'<option value="'+t.id+'">'+t.n+'</option>').join('');
@@ -467,10 +539,12 @@ function renderHoras(){
   const m=mes(),casa=$('#lCasa').value,hm=$('#lHm').value,tipo=$('#lTipo').value;$('#hTit').textContent='Horas de '+mesTxt(m);
   $('#itLista').textContent='Horas de '+mesTxt(m).split(' ')[0].toLowerCase();
   $('#hFT').textContent=editH?'Editar movimiento':'Cargar horas en '+mesTxt(m);rangoFecha();
+  const cz=cerrado(m);$('#hCerrado').hidden=!cz;$('#hCerrado').textContent=cz?'La liquidación de '+mesTxt(m)+' está cerrada: no se pueden cargar, editar ni borrar horas de ese mes. Las horas nuevas van en '+mesTxt(vigente())+'.':'';
+  if(htab==='carga')$('#hF').hidden=cz;
   const rs=filas(m,casa,hm).filter(r=>!tipo||r.tipo===tipo).sort((a,b)=>hmName(a.hm).localeCompare(hmName(b.hm),'es')||String(a.fecha||'').localeCompare(String(b.fecha||''))||casaName(a.casa).localeCompare(casaName(b.casa),'es')||TIPOS.findIndex(t=>t.id===a.tipo)-TIPOS.findIndex(t=>t.id===b.tipo)||num(a.creado)-num(b.creado));
-  $('#copiarMes').hidden=S.horas.some(r=>r.mes===m)||!S.horas.some(r=>r.mes===mesMover(m,-1));
+  $('#copiarMes').hidden=cerrado(m)||S.horas.some(r=>r.mes===m)||!S.horas.some(r=>r.mes===mesMover(m,-1));
   let prev=null;
-  $('#hLista').innerHTML=rs.length?'<table class="stack"><thead><tr><th>Hermano Mayor</th><th>Fecha</th><th class="n">Movimiento</th><th>Tipo de hora</th><th>Casa</th><th class="n">Valor</th><th class="n">Subtotal</th><th></th></tr></thead><tbody>'+rs.map(r=>{const first=r.hm!==prev;prev=r.hm;const ng=num(r.cant)<0;return '<tr class="'+(first?'':'cont')+'"><td class="grp">'+(first?esc(hmName(r.hm)):'')+'</td><td class="nowrap">'+esc(fechaTxt(r.fecha))+'</td><td class="n'+(ng?' neg':'')+'">'+esc(signo(r.cant)+' '+cantTxt(Math.abs(num(r.cant)),r.tipo))+'</td><td>'+esc(TN[r.tipo]?.n||r.tipo)+'</td><td><span class="chip" style="--c:'+casaColor(r.casa)+'">'+esc(casaName(r.casa))+'</span></td><td class="n">'+esc(money(r.val))+'</td><td class="n'+(ng?' neg':'')+'"><b>'+esc(money(r.sub))+'</b></td><td class="n"><button class="alt" data-edh="'+esc(r.id)+'">Editar</button> <button class="alt" data-delh="'+esc(r.id)+'">Borrar</button></td></tr>'}).join('')+'</tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td></td><td></td><td class="n">'+esc(money(rs.reduce((s,r)=>s+r.sub,0)))+'</td><td></td></tr></tfoot></table>':'<p class="mute" style="margin:0">No hay horas cargadas para '+esc(mesTxt(m))+(casa||hm||tipo?' con estos filtros':'')+'.</p>';
+  $('#hLista').innerHTML=rs.length?'<table class="stack"><thead><tr><th>Hermano Mayor</th><th>Fecha</th><th class="n">Movimiento</th><th>Tipo de hora</th><th>Casa</th><th class="n">Valor</th><th class="n">Subtotal</th><th></th></tr></thead><tbody>'+rs.map(r=>{const first=r.hm!==prev;prev=r.hm;const ng=num(r.cant)<0;return '<tr class="'+(first?'':'cont')+'"><td class="grp">'+(first?esc(hmName(r.hm)):'')+'</td><td class="nowrap">'+esc(fechaTxt(r.fecha))+'</td><td class="n'+(ng?' neg':'')+'">'+esc(signo(r.cant)+' '+cantTxt(Math.abs(num(r.cant)),r.tipo))+'</td><td>'+esc(TN[r.tipo]?.n||r.tipo)+'</td><td><span class="chip" style="--c:'+casaColor(r.casa)+'">'+esc(casaName(r.casa))+'</span></td><td class="n">'+esc(money(r.val))+'</td><td class="n'+(ng?' neg':'')+'"><b>'+esc(money(r.sub))+'</b></td><td class="n">'+(cerrado(m)?'<span class="lock">Cerrada</span>':'<button class="alt" data-edh="'+esc(r.id)+'">Editar</button> <button class="alt" data-delh="'+esc(r.id)+'">Borrar</button>')+'</td></tr>'}).join('')+'</tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td></td><td></td><td class="n">'+esc(money(rs.reduce((s,r)=>s+r.sub,0)))+'</td><td></td></tr></tfoot></table>':'<p class="mute" style="margin:0">No hay horas cargadas para '+esc(mesTxt(m))+(casa||hm||tipo?' con estos filtros':'')+'.</p>';
   const hsum=rs.filter(r=>!esTurno(r.tipo)).reduce((s,r)=>s+num(r.cant),0),fsum=rs.filter(r=>esTurno(r.tipo)).reduce((s,r)=>s+num(r.cant),0);
   $('#lResumen').textContent=rs.length?rs.length+(rs.length===1?' movimiento · ':' movimientos · ')+'saldo '+fmtN(hsum)+' h'+(fsum?' · '+fmtN(fsum)+' turnos finde':'')+' · '+money(rs.reduce((s,r)=>s+r.sub,0))+((casa||hm||tipo)?' (filtrado)':''):'';
   $('#lLimpiar').hidden=!(casa||hm||tipo);
@@ -479,6 +553,7 @@ function renderHoras(){
 function resetH(){editH=null;$('#hCant').value='';$('#hOp').value='1';$('#hCancel').hidden=true;renderHoras()}
 $('#hCancel').onclick=resetH;
 $('#hF').addEventListener('submit',async e=>{e.preventDefault();const m=mes();let hm=$('#hHm').value;const tipo=$('#hTipo').value,casa=$('#hCasa').value,q=num($('#hCant').value),sg=Number($('#hOp').value)<0?-1:1,fecha=$('#hFecha').value;
+  if(cerrado(m)){toast('La liquidación de '+mesTxt(m)+' está cerrada.');return}
   if(!casa){toast('Primero cargá una casa en la pestaña Casas.');return}
   if(!(q>0)){toast('Poné una cantidad mayor que cero.');return}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)||fecha.slice(0,7)!==m){toast('Elegí una fecha dentro de '+mesTxt(m)+'.');return}
@@ -491,17 +566,19 @@ $('#hF').addEventListener('submit',async e=>{e.preventDefault();const m=mes();le
   const prevR=editH?S.horas.find(r=>r.id===editH):null,data={mes:m,fecha,hm,casa,tipo,cant,creado:prevR?.creado||Date.now()};
   const ok=await w(()=>editH?db.doc('horas/'+editH).set(data):db.collection('horas').doc().set(data),editH?'Movimiento actualizado':(q===1?(sg<0?'Se restó ':'Se sumó '):(sg<0?'Se restaron ':'Se sumaron '))+cantTxt(q,tipo)+' a '+hmName(hm)+' · total en el mes: '+cantTxt(saldo(m,hm,casa,tipo,editH)+cant,tipo));
   if(ok){const eraEd=!!editH;$('#hHm').value=hm;resetH();if(eraEd)setHtab('lista');else $('#hCant').focus()}});
-$('#copiarMes').addEventListener('click',async()=>{const m=mes(),p=mesMover(m,-1),g=new Map();
+$('#copiarMes').addEventListener('click',async()=>{const m=mes(),p=mesMover(m,-1),g=new Map();if(cerrado(m))return;
   for(const r of S.horas.filter(r=>r.mes===p)){const k=r.hm+'|'+r.casa+'|'+r.tipo;g.set(k,(g.get(k)||0)+num(r.cant))}
   const netos=[...g].filter(([,c])=>c>0);if(!netos.length){toast(mesTxt(p)+' no tiene saldos para copiar.');return}
   const ok=await w(async()=>{let i=0;for(const [k,c] of netos){const [hm,casa,tipo]=k.split('|');await db.collection('horas').doc().set({mes:m,fecha:m+'-01',hm,casa,tipo,cant:c,creado:Date.now()+(i++)})}},netos.length+' saldos copiados de '+mesTxt(p)+'. Ajustá lo que cambie sumando o restando.');if(ok)setHtab('lista')});
 
 /* ---------- valores ---------- */
 $('#vCampos').innerHTML=TIPOS.map(t=>'<div><label for="v_'+t.id+'">'+t.n+(t.u==='turno'?' (por turno)':' (por hora)')+'</label><input id="v_'+t.id+'" type="number" min="0" step="any" inputmode="decimal"></div>').join('');
-function renderValores(){const m=mes(),vd=valoresDe(m);$('#vTit').textContent='Valores de '+mesTxt(m);
-  $('#vNota').hidden=vd.de===m;$('#vNota').textContent=vd.de?'Este mes todavía no tiene valores propios: abajo ves los de '+mesTxt(vd.de)+', que son los que se usan ahora. Si los guardás, quedan fijos para '+mesTxt(m)+'.':'Cargá el valor de cada tipo de hora.';
+function valoresBloqueo(m){return cerrado(m)?'La liquidación de '+mesTxt(m)+' está cerrada: sus valores quedaron fijos.':m<mesHoy()?mesTxt(m)+' ya pasó: los cambios de valores rigen desde el mes en que se hacen ('+mesTxt(mesHoy())+') en adelante.':''}
+function renderValores(){const m=mes(),vd=valoresDe(m),bl=valoresBloqueo(m);$('#vTit').textContent='Valores de '+mesTxt(m);
+  for(const t of TIPOS)$('#v_'+t.id).disabled=!!bl;$('#vGo').hidden=!!bl;
+  $('#vNota').hidden=!bl&&vd.de===m;$('#vNota').textContent=bl?bl:vd.de?'Este mes todavía no tiene valores propios: abajo ves los de '+mesTxt(vd.de)+', que son los que se usan ahora. Si los cambiás, los nuevos valores rigen desde '+mesTxt(m)+' en adelante.':'Cargá el valor de cada tipo de hora.';
   if(!document.activeElement?.closest('#tValores'))for(const t of TIPOS)$('#v_'+t.id).value=vd.v[t.id]??''}
-$('#tValores').addEventListener('submit',e=>{e.preventDefault();const m=mes(),d={};for(const t of TIPOS)d[t.id]=num($('#v_'+t.id).value);w(()=>db.doc('valores/'+m).set(d),'Valores de '+mesTxt(m)+' guardados')});
+$('#tValores').addEventListener('submit',e=>{e.preventDefault();const m=mes(),d={};const bl=valoresBloqueo(m);if(bl){toast(bl);return}for(const t of TIPOS)d[t.id]=num($('#v_'+t.id).value);w(()=>db.doc('valores/'+m).set(d),'Valores de '+mesTxt(m)+' guardados')});
 
 /* ---------- hermanos mayores ---------- */
 function renderHm(){const m=mes();
@@ -524,6 +601,7 @@ $('#cF').addEventListener('submit',async e=>{e.preventDefault();const n=$('#cNom
 /* ---------- botones de las listas ---------- */
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
   if(t.dataset.edh){const r=S.horas.find(x=>x.id===t.dataset.edh);if(!r)return;editH=r.id;$('#hHm').value=r.hm;$('#hTipo').value=r.tipo;$('#hCasa').value=r.casa;$('#hCant').value=Math.abs(num(r.cant));$('#hOp').value=num(r.cant)<0?'-1':'1';$('#hFecha').value=r.fecha||(r.mes+'-01');$('#hCancel').hidden=false;setHtab('carga');$('#hF').scrollIntoView({behavior:'smooth',block:'start'});return}
+  if((t.dataset.delh||t.dataset.edh)&&cerrado((S.horas.find(x=>x.id===(t.dataset.delh||t.dataset.edh))||{}).mes)){toast('Esa liquidación está cerrada.');return}
   if(t.dataset.delh){confirm2(t,()=>w(()=>db.doc('horas/'+t.dataset.delh).delete(),'Movimiento borrado'));return}
   if(t.dataset.edp){const o=S.hm.find(x=>x.id===t.dataset.edp);if(!o)return;editP=o.id;$('#pNom').value=o.nombre||'';$('#pTel').value=o.telefono||'';$('#pFT').textContent='Editar Hermano Mayor';$('#pCancel').hidden=false;$('#pNom').focus();return}
   if(t.dataset.delp){const id=t.dataset.delp;if(S.horas.some(r=>r.hm===id)){toast('Tiene horas cargadas. Borrá primero sus registros en "Horas del mes".');return}confirm2(t,()=>w(()=>db.doc('operadores/'+id).delete(),'Hermano Mayor borrado'));return}
@@ -538,8 +616,8 @@ $('#pwF').addEventListener('submit',async e=>{e.preventDefault();const a=$('#pwA
   try{const u=auth.currentUser;await FB.reauthenticateWithCredential(u,FB.EmailAuthProvider.credential(u.email,a));await FB.updatePassword(u,n);$('#pwF').reset();toast('Contraseña cambiada')}
   catch(err){toast(/wrong-password|invalid-credential/.test(err&&err.code||'')?'La contraseña actual no es correcta.':'No se pudo cambiar la contraseña.')}});
 /* ---------- copia de seguridad ---------- */
-const COLS=['operadores','casas','horas','valores','ajustes'];
-$('#bkExp').addEventListener('click',()=>{const d={version:1,exportado:new Date().toISOString(),operadores:Object.fromEntries(S.hm.map(({id,...x})=>[id,x])),casas:Object.fromEntries(S.casas.map(({id,...x})=>[id,x])),horas:Object.fromEntries(S.horas.map(({id,...x})=>[id,x])),valores:S.valores,ajustes:{general:{nombreCasa:S.aj.nombreCasa,moneda:S.aj.moneda}}};
+const COLS=['operadores','casas','horas','valores','ajustes','cierres'];
+$('#bkExp').addEventListener('click',()=>{const d={version:1,exportado:new Date().toISOString(),operadores:Object.fromEntries(S.hm.map(({id,...x})=>[id,x])),casas:Object.fromEntries(S.casas.map(({id,...x})=>[id,x])),horas:Object.fromEntries(S.horas.map(({id,...x})=>[id,x])),valores:S.valores,cierres:S.cierres,ajustes:{general:{nombreCasa:S.aj.nombreCasa,moneda:S.aj.moneda}}};
   const f=new Date();bajar('copia-liquidacion-'+f.getFullYear()+'-'+pad(f.getMonth()+1)+'-'+pad(f.getDate())+'.json',new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));toast('Copia descargada')});
 $('#bkImp').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
   let d;try{d=JSON.parse(await file.text())}catch(err){toast('El archivo no es una copia válida.');return}
@@ -570,6 +648,7 @@ function conectar(){
   const live=(col,key)=>db.collection(col).onSnapshot(s=>{ok(s);S[key]=s.docs.map(x=>Object.assign({id:x.id},x.data()));render()},err);
   subs=[live('operadores','hm'),live('casas','casas'),live('horas','horas'),
     db.collection('valores').onSnapshot(s=>{ok(s);S.valores=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));render()},err),
+  db.collection('cierres').onSnapshot(s=>{ok(s);S.cierres=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));if(!window.__mesFijado&&!s.metadata.fromCache){window.__mesFijado=1;$('#fMes').value=vigente()}render()},err),
     db.doc('ajustes/general').onSnapshot(s=>{ok(s);if(s.exists)S.aj=Object.assign({nombreCasa:'Cruzar la Línea',moneda:'$'},s.data());render()},err)];
 }
 (()=>{
